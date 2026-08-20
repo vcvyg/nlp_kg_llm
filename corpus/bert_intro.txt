@@ -1,0 +1,11 @@
+BERT (Bidirectional Encoder Representations from Transformers) is a 
+                language representation model developed by Google in 2018. BERT is based on 
+                the Transformer architecture and uses bidirectional training of Transformer.
+                
+                BERT was trained on BooksCorpus and English Wikipedia. The model evolved from 
+                the Transformer encoder architecture. BERT applies to various downstream tasks 
+                including named entity recognition, question answering, and text classification.
+                
+                BERT uses masked language modeling and next sentence prediction during 
+                pre-training. It was fine-tuned on the SQuAD dataset for reading comprehension 
+                and achieved state-of-the-art results on the GLUE benchmark.

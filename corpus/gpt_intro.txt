@@ -1,0 +1,12 @@
+GPT (Generative Pre-trained Transformer) is a series of language models 
+                developed by OpenAI. GPT is based on the Transformer decoder architecture 
+                and uses autoregressive language modeling.
+                
+                The GPT series evolved from GPT-1 to GPT-2, GPT-3, and GPT-4. Each version 
+                increases in model size and capabilities. GPT models are trained on large 
+                text corpora and can be applied to text generation, translation, and 
+                question answering tasks.
+                
+                GPT-3 contains 175 billion parameters and demonstrates strong few-shot 
+                learning capabilities. ChatGPT, based on GPT-3.5, was released by OpenAI 
+                in 2022 and became widely popular.

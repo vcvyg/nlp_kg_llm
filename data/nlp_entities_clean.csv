@@ -1,0 +1,247 @@
+name,type,description,formula,aliases,characteristics
+自然语言处理,Concept,自然语言处理（NLP）是计算机科学、信息工程以及人工智能的子领域，致力于实现人机间自然语言通信。,,NLP,交叉学科，涉及多层级语言理解与生成。
+人工智能,Concept,由人制造出来的某些系统所表现出来的智能。,,AI,计算智能的发展方向。
+机器学习,Concept,人工智能的一个子集，让计算机从数据中学习规律而无需显式编程。,,ML,数据驱动，泛化能力强。
+深度学习,Concept,机器学习的一个分支，基于多层人工神经网络。,,DL,特征自动提取，需要大量算力和数据。
+注意力机制,Concept,一种让模型可以在处理序列数据时聚焦于关键部分的技术。,,Attention,解决了长距离依赖问题，提升了可解释性。
+自注意力机制,Concept,计算序列中每个元素与所有元素之间相互关联度的机制。,"Attention(Q,K,V) = softmax(QK^T/sqrt(d_k))V",Self-Attention,可高度并行化计算。
+多头注意力,Concept,将输入分到多个头中分别计算注意力，然后拼接，让模型学到不同子空间的信息。,,Multi-Head Attention,提升了模型捕捉多维度特征的能力。
+编码器,Concept,将输入序列转换为稠密向量表示的网络组件。,,Encoder,善于理解上下文。
+解码器,Concept,基于稠密向量或上下文逐步生成输出序列的网络组件。,,Decoder,常带有自回归特性。
+词向量,Concept,将词语映射到实数向量空间的方法，能捕捉词的语义信息。,,"Word Embedding,词嵌入",稠密、低维、连续。
+语言模型,Concept,计算文字序列出现概率的模型，或用于预测下一个词。,,"Language Model, LM",NLP任务的基础基石。
+预训练,Concept,在大规模无标注语料上训练模型以学习通用语言表示。,,Pre-training,成本高昂，一次训练多次使用。
+微调,Concept,在预训练模型基础上，使用少量有标注数据对下游任务进行训练适应。,,Fine-tuning,计算代价小，收敛快，效果好。
+迁移学习,Concept,将一个领域学到的知识迁移到另一个域的方法。,,Transfer Learning,减少对目标领域标注数据的依赖。
+位置编码,Concept,为Transformer注入序列词序信息的技术，因为其缺乏RNN那样的时序依赖。,"PE(pos, 2i)=sin(pos/10000^(2i/d_model))",Positional Encoding,绝对位置与相对位置。
+前馈神经网络,Concept,信息单向传播的最基本神经网络类型。,,"FFN, Feed-Forward Network",主要提供非线性映射能力。
+掩码语言模型,Concept,随机遮蔽输入中部分词，让模型根据上下文进行预测的训练任务。,,"Masked Language Model, MLM",促使模型进行双向上下文理解。
+因果语言模型,Concept,单向的语言模型，只能依靠上文预测下文（Next Token Prediction）。,,"Causal Language Model, CLM",自回归生成，适合文本生成任务。
+人类反馈强化学习,Concept,结合人类偏好数据，通过强化学习对模型进行对齐微调的方法。,,RLHF,使得大模型输出更符合人类预期和安全规范。
+分词,Concept,将连续文本分割成更细粒度词汇或Token序列的过程。,,Tokenization,所有NLP模型的必须前置步骤。
+字节对编码,Concept,一种数据压缩算法，广泛应用于子词分词，合并出现频率最高的字节对。,,"Byte Pair Encoding, BPE",有效缓解未登录词(OOV)问题。
+WordPiece,Concept,Google提出的一种子词分词算法，基于概率合并字符或子词。,,,BERT使用的分词算法。
+词袋模型,Concept,忽略文本词序和语法，仅把文本看作词汇的集合的表示方法。,,"Bag of Words, BoW",无法捕捉词序和语义。
+TF-IDF,Concept,评估一个词对于一个文件集或语料库中一份文件的重要程度的方法。,TF * log(N/DF),词频-逆文档频率,经典的特征提取方法。
+提示工程,Concept,通过精心设计输入文本（Prompt）以引导大语言模型生成所需输出的技术。,,"Prompt Engineering, 提示词工程",降低了使用大模型的门槛。
+上下文学习,Concept,直接在提示中提供几个示例，模型无需参数更新即可学会任务。,,"In-Context Learning, ICL",随GPT-3崛起，无需梯度下降。
+零样本学习,Concept,在完全没有给任务示例或者特定训练的情况下解决任务。,,Zero-shot Learning,考验模型极致的泛化与通识能力。
+少样本学习,Concept,仅通过少量（如1-10个）标注样本就掌握新任务的能力。,,Few-shot Learning,贴近人类学习新概念的模式。
+图灵测试,Concept,由艾伦·图灵提出的一种测试机器是否具备人类智能的测试方法。,,Turing Test,AI领域的终极标杆之一。
+遗忘门,Concept,LSTM中控制历史信息丢弃比例的机制。,,Forget Gate,选择性遗忘不需要的多余信息。
+输入门,Concept,LSTM中控制新信息纳入细胞状态权重的机制。,,Input Gate,更新长期记忆。
+输出门,Concept,LSTM中根据细胞状态和当前输入决定最终隐藏状态输出的机制。,,Output Gate,控制输出的信息量。
+细胞状态,Concept,LSTM内部保存长距离信息的贯穿载体通道。,,Cell State,缓解梯度消失问题。
+检索增强生成,Concept,结合外部知识库检索结果和大模型生成的混合架构。,,"RAG, Retrieval-Augmented Generation",有效缓解大模型幻觉，引入实时知识。
+知识图谱,Concept,以图的形式结构化存储客观世界中实体概念及其关系的知识库。,,"Knowledge Graph, KG",结构化、可推理、符号化知识。
+Transformer,Model,完全基于Self-Attention机制构建的序列转序列模型架构。,,,摒弃了RNN，支持大规模并行训练，奠定大模型时代基石。
+BERT,Model,基于Transformer Encoder的双向预训练语言模型。,,Bidirectional Encoder Representations from Transformers,在多项NLU任务刷新SOTA，开启预训练微调范式。
+GPT,Model,基于Transformer Decoder的生成式预训练模型系列第一代。,,Generative Pre-trained Transformer,基于单向语言模型预测任务训练。
+GPT-2,Model,15亿参数规模的大型通用语言模型，展示了Zero-shot潜力。,,,规模大幅扩张，无需微调即有优秀表现。
+GPT-3,Model,1750亿参数级别超千亿大语言模型。,,,展现出惊艳的In-Context Learning能力，发生模型智能涌现。
+GPT-4,Model,支持多模态输入的新一代超大语言模型。,,,推理能力大幅提升，具备更强的逻辑规划能力。
+ChatGPT,Model,引入人类反馈强化学习（RLHF）微调的对话式大语言模型。,,,对话流畅，遵循人类指令指令，引爆了AI热潮。
+T5,Model,将所有NLP任务统一转换为'文本到文本'格式的生成模型。,,Text-to-Text Transfer Transformer,统一了判别树与生成式任务的形式。
+BART,Model,结合双向编码器与自回归解码器的去噪自编码预训练模型。,,,特别适合文本生成与摘要任务。
+XLNet,Model,基于自回归与排列组合机制提出的一种全新语言模型预训练架构。,,,克服了BERT中引入MASK带来的预训练与微调不一致弊端。
+RoBERTa,Model,对BERT模型进行更为充分彻底的预训练参数与策略优化版本。,,Robustly optimized BERT approach,由于去除了NSP任务和大量训练数据，效果优于原版BERT。
+ALBERT,Model,轻量级的BERT版本。,,A Lite BERT,利用跨层参数共享和词向量因式分解极大地减少了参数。
+DeBERTa,Model,具有解耦注意力机制和增强型掩码解码器的改进版BERT。,,Decoding-enhanced BERT with disentangled attention,内容和相对位置分开编码，NLU榜单强劲。
+ERNIE,Model,引入知识图谱等结构化知识体系增强的预训练语言模型。,,Enhanced Representation through Knowledge Integration,特别强化了针对中文实体段层面的Masking掩码策略。
+LLaMA,Model,兼顾性能和较小参数规模的基础大型语言模型系列，完全开源免费。,,Large Language Model Meta AI,开源界的里程碑基座模型。
+Claude,Model,由Anthropic采用Constitutional AI理念训练的生成式AI助手。,,,长文本上下文能力极强，安全性高。
+PaLM,Model,谷歌基于Pathways系统训练的超大语言模型。,,Pathways Language Model,突破性5400亿参数，展现卓越推理与多语能力。
+RNN,Model,带有环状连接，令信息能够持久留存的传统神经网络架构。,,"Recurrent Neural Network, 循环神经网络",擅长处理序列数据，但存在严重的梯度衰减。
+LSTM,Model,引入了门控计算单元结构的长短期记忆递归神经网络。,,Long Short-Term Memory,缓解了RNN面临的长期依赖遗忘问题。
+GRU,Model,合并了单元状态与隐藏状态的一种比LSTM更精简的门控序列模型。,,Gated Recurrent Unit,参数更少，部分场景下性能不输LSTM。
+BiLSTM,Model,组合两个独立LSTM从正向和反向处理同一序列的双向变体模型。,,Bidirectional LSTM,捕获当前词的前文和后文全向语境。
+Word2Vec,Model,包含CBOW和Skip-gram两种计算架构的静态词向量训练工具。,,,开创了低维稠密词向量深度学习先河。
+GloVe,Model,基于全局词汇共现矩阵通过矩阵分解获取词向量的算法模型。,,Global Vectors for Word Representation,融合了全局统计划分与局部上下文。
+FastText,Model,加入了n-gram字符级特征子词的高效词向量和文本分类工具。,,,速度极快，在应对OOV词时有天然优势。
+ELMo,Model,借助深度双向语言模型学习到深层多方位上下文信息的词向量方法。,,Embeddings from Language Models,一词多义痛点的动态解决者。
+WordPiece模型,Model,同名概念对应的处理算法模型，切分单词生成基于子词Token表示。,,,主流语言模型中的关键预处理。
+Seq2Seq,Model,通常利用RNN变体进行基于源序列生成定长或变长目标序列的架构体。,,Sequence-to-Sequence,主要应用于机器翻译中。
+Qwen,Model,通义千问，阿里云研发的通用的超大语言模型系列。,,通义千问,中文能力强劲。
+DeepSeek,Model,幻方深度求索发布的高性价比、逻辑能力极强的开源模型系列。,,深度求索,代码能力及数学推理能力卓越。
+隐马尔可夫模型,Model,用来描述一含有隐含未知参数的马尔可夫过程的统计模型。,,HMM,早期词性标注和序列推断主流。
+条件随机场,Model,给定一组输入随机变量条件下另一组输出随机变量条件概率的无向图模型。,,CRF,NER任务曾经的王牌组件。
+TextCNN,Model,采用多尺度卷积核捕获文本局部和全局n-gram特征的卷积网络。,,,在短文本分类上又快又准。
+命名实体识别,Task,识别文本中具有特定意义的实体，如人名、地名、机构名、专有名词等。,,"NER, Named Entity Recognition",信息抽取工程的第一步。
+关系抽取,Task,发现并提取文本序列中不同给定实体概念间的语义关系联系。,,"RE, Relation Extraction",构建知识图谱不可或缺的核心技术。
+知识图谱构建,Task,将无结构化的文本或有结构数据转换为图谱实体和规范化关系的任务。,,KG Construction,融合各种NLP底层能力的系统工程。
+机器翻译,Task,利用计算机软件程序自动将一种书面或口头自然语言转换为另一种语言。,,"MT, Machine Translation",NLP领域的标志性历史标杆挑战之一。
+文本分类,Task,按照既定分类体系为未打标签语言文本段落赋予一个或者多个类别标签。,,Text Classification,垃圾邮件过滤，新闻分类等底层。
+情感分析,Task,推断一段给定的文字其内部蕴含的态度情感、正负倾向或者极性情感。,,Sentiment Analysis,大量应用于舆情监控与评论打标。
+文本生成,Task,机器利用语言模型算法自动且连续性地产出连贯通顺自然语言语句的过程。,,Text Generation,对话机器人，新闻自动采编之魂。
+文本摘要,Task,计算机按照一定的指法缩减提炼出能代表原文本核心大意的长文浓缩段。,,Text Summarization,分为抽取式与生成式两类流派。
+问答系统,Task,通过对用户以自然发问的内容进行语义解析以搜寻给出精确回复的完整系统体系。,,"Question Answering, QA",向下一代搜索引擎形态演变的核心引擎。
+阅读理解,Task,让深度网络像人一样阅读篇章，针对随后提出的疑问精准提取或推理作答。,,"Machine Reading Comprehension, MRC",衡量模型认知层次的高阶标尺。
+对话系统,Task,维持人类与计算机机器人多轮次自然上下文沟通的应用级交互任务系统。,,Dialogue System,客服咨询，智能助理。
+自然语言推理,Task,辨别推理前提句与特定假设句二者内在逻辑上构成蕴含、矛盾抑或中立的关系。,,"NLI, Natural Language Inference",反映机器的语言深层理解逻辑。
+语义相似度,Task,量化或者对比两段以上词句段文本在语义意图理解层面有多么相近或一致。,,"Semantic Textual Similarity, STS",搜索匹配甚至重复文本去重基础。
+依存句法分析,Task,通过探究主语谓语宾语等揭示单词和单词之间所拥有的具体树状依存关系制约。,,Dependency Parsing,传统语言学范畴内最高级别的应用分析。
+词性标注,Task,赋予语素或分词以其在整个语用句法背景下相吻合的名词、动词及代词等标签。,,"POS Tagging, Part-of-Speech",几乎任何底层语料预处理的标准动作。
+SQuAD,Dataset,基于维基百科篇章所大规模众包标注生成的高质量斯坦福问答数据集。,,Stanford Question Answering Dataset,MRC阅读理解领域的 ImageNet 量级基石。
+GLUE,Dataset,包含了多种传统NLU验证任务的通用级别语言理解能力多任务综合评估基准集合。,,General Language Understanding Evaluation,曾是各大预训练模型刷榜验证第一阵地。
+SuperGLUE,Dataset,相较于原版增加难度、包含更具解析和跨句推理挑战的升级版语言评定组合集。,,,人类基线在这一榜单上曾保持许久的制霸。
+MNLI,Dataset,多体裁规模极为庞大的众包形式自然语言逻辑蕴涵判断分类任务集。,,Multi-Genre NLI,训练鲁棒性泛化分类器的良好滋养床。
+WMT,Dataset,来自机器翻译大会连年发布的不同多语言对大规模机器翻译评测训练包。,,Workshop on Machine Translation,翻译领域不可跨越的公认试金平台。
+WikiText,Dataset,直接从百科大词条文章内抽取出高质量语言序列构筑的首选长程依赖训练集。,,,语言模型训练基础粮仓。
+BooksCorpus,Dataset,上万本不同类别未对外发行出版独立书籍组成供连续不间断叙事分析的庞大集合。,,,BERT初始喂养的主力预料之一。
+CoNLL-2003,Dataset,用于进行基本实体现名识别以及其它底层任务的十分经典英文报纸路透社标记数据。,,,命名实体识别常青树对标基准。
+CNN/DailyMail,Dataset,由美国相关新闻专栏广播文字加精炼提交流程编织而成的摘要长文训练素材库。,,,文本摘要(生成与抽取式)事实标杆准绳。
+The Pile,Dataset,汇聚多种多源、经过彻底去重并提纯后的800GB开源多元化巨型语料大部头。,,,大语言模型走向成熟离不开的训练口粮。
+CommonCrawl,Dataset,定期大规模不加甄别爬取全网所有存续公共可读网页存储为PB级别的荒野网页内容源。,,,当今训练所有通用百亿模型绝对主导的数据母体。
+Google,Organization,全球首屈一指的科技大厂，内部包含Google Research与Google Brain等团队。,,谷歌,Transformer、Word2Vec等大量神级颠覆成果的始发站。
+OpenAI,Organization,旨在打造通用计算人工智能AGI安全繁荣惠及全人类的知名美国人工高科技实验场。,,,GPT全谱系模型、ChatGPT震撼弹首位投递者。
+Meta AI,Organization,前身FAIR，附属于大型社交宇宙集团脸书旗下的顶级开源导向技术创新研究机构。,,"FAIR, Facebook AI",LLaMA开源之火，PyTorch母家。
+Microsoft Research,Organization,微软设立分布于各地的多方向前沿院区机构。,,"MSR, 微软亚洲研究院",传统深厚算法发源地以及与OpenAI的紧密协同后台。
+Anthropic,Organization,倡导高可塑及注重安全边际的硅谷超速初创模型设计厂商。,,,Claude模型提供方，主导对抗红蓝等验证流。
+HuggingFace,Organization,创立并持续支持构建世界最具协同氛围的高阶深度学习AI代码、模型汇聚开源社群实体。,,抱抱脸,Transformers底层库掌控者，现时代的GitHub AI板块。
+Stanford NLP,Organization,斯坦福大学内负有盛名的专门探索文字句法深度内涵的高校顶级团队。,,,GloVe孕育者，长期领军学界指标。
+Allen AI,Organization,由保罗·艾伦支持打造聚焦AI向善公益及公开文献解构分析科研实力的私立技术所。,,AI2,ELMo以及大规模学术搜索解析引擎提供者。
+Baidu,Organization,国内早期押注自动交互寻址及底端中文NLP巨头公司。,,百度,ERNIE、PaddlePaddle生态持有人。
+清华大学,Organization,中国国内自然语言算法等研究极其繁荣卓越的高等府邸。,,THUNLP,具有多个顶尖相关实验室。
+Ashish Vaswani,Researcher,曾就职于Google，Transformer标志性里程碑学术文献挂名第一的缔造者。,,,
+Jacob Devlin,Researcher,曾主导推进并发布了震动业界的BERT双通道极化预处理模型的牵头计算机科学家。,,,
+Alec Radford,Researcher,隶属OpenAI阵营核心研究骨架中坚，极大程度推动奠基了GPT各世代雏形以及验证体系。,,,
+Ilya Sutskever,Researcher,兼备工程实现霸权与理论突破眼光的OpenAI老牌联合发起灵魂级科学掌舵人。,,,AlexNet与Seq2Seq奠基人之一。
+Geoffrey Hinton,Researcher,图灵奖获得者以及现代人工逆向传播深度层网络多番浪潮先驱。,,辛顿,深度学习教父级图腾人物。
+Yann LeCun,Researcher,引领发明并论证实现在二维图像具备超凡感知提取局部特性的卷帙网络巨擘图灵奖得主。,,杨立昆,CNN缔造宗师与Meta AI核心。
+Chris Manning,Researcher,执教于斯坦福专注发扬结构化语言树及向量表达融合方法的教授。,,曼宁,长期作为NLP圈内教育及学术领航先锋。
+Tomas Mikolov,Researcher,曾在其履历中留下使得语言能转换为密集分布式静态表示向量工具的人。,,米科洛夫,Word2Vec创造者。
+Yoshua Bengio,Researcher,执着深耕序列长期记忆等机理并极早探寻出神经形式语言模型概率图景的图灵奖大家。,,本吉奥,深潜AI最底层的理论教父。
+PyTorch,Framework,拥有极为易用动态计算图图景并席卷并霸榜绝大多数科研实验进程的大张扬框架。,,,研究界绝对的首选标准基座。
+TensorFlow,Framework,依托Google庞大支持而建立的一整套面向工控部署及多元设备分发覆盖的生态网。,,TF,曾统治工业端与端到端交付主链条。
+Transformers库,Framework,HuggingFace极力推销集成并迅速使得成百上千最新异构大模型能即插即用的调用黑盒。,,HuggingFace Transformers,当代NLP开发工程不可跨越的高效API层。
+spaCy,Framework,旨在提供非凡运行效率专供企业实际落地快速实施标注等管道任务模块库套件。,,,生产环境下的NER及依存解析闪电侠。
+NLTK,Framework,极为古老、充满详尽文档且囊括超过五十余种早期分词等古典手法模块组件集。,,Natural Language Toolkit,自然语言课堂的活化石教科书级伴侣。
+LangChain,Framework,极其流行用于串联组装大型生成式AI用以完成长逻辑外部接口检索推理的一揽子脚手架。,,,AI应用App拼装第一神兵工厂。
+Attention Is All You Need,Publication,于2017正式发出并极其果决地摒弃过往循环机制直陈注意力全能的史诗级神级文章。,,,AI新一轮生成纪元的创世宣言。
+BERT Paper,Publication,全面揭露如何以超大量文本做填空以换取深邃无死角文本泛解能力的论文原卷。,,BERT: Pre-training of Deep Bidirectional Transformers,敲响大力出奇迹并用统一架构碾压一切传统手法的第一钟。
+GPT Paper,Publication,初次明确展示借助无监督超广谱搜罗加自回归手法亦能取得极佳底蕴成果的初始文册。,,Improving Language Understanding by Generative Pre-Training,GPT帝国从0到1的立基砖。
+Word2Vec Paper,Publication,展示CBOW等极为高效并使得计算海量字典空间内彼此关联距离变得实际可行的名篇。,,Efficient Estimation of Word Representations in Vector Space,NLP彻底告别繁复离散独热编码(one-hot)的标志。
+Language Models are Few-Shot Learners,Publication,该宏文抛弃了需针对每样细分领域执行更新权重的做法并抛出千亿参数能自我顿悟提示学习的神奇现象。,,GPT-3 Paper,引发全行业涌现狂热讨论的大部头。
+Mamba,Model,基于选择性状态空间模型的线性时间序列模型架构。,,,挑战Transformer在长文本上的霸权。
+MoE,Concept,混合专家系统，将大型网络分解为多个专家，每次计算只激活部分专家。,,Mixture of Experts,极大增加参数量的同时并不增加同等推理算力成本。
+FlashAttention,Concept,通过硬件感知的存储访问优化，从而使确切注意力计算更为极速且减少显存开销的算法。,,,大步提升大规模上下文支持瓶颈的利器。
+LoRA,Concept,低秩自适应微调法，冻结原模型绝大参数只更新部分微小的秩矩阵层。,,Low-Rank Adaptation,民用算力级微调神器。
+Adam,Concept,运用动量机制并且自我适应学习步幅的极优深度网络求解优化迭代器。,,Adam Optimizer,主流大模型训练标配心跳。
+交叉熵损失,Concept,比照量化预估预测值与实际靶标发生概率鸿沟偏差的严密测度函数。,,Cross-Entropy Loss,分类及分布预测任务之魂。
+束搜索,Concept,生成任务中按局部每步保留一定数量的最优可能轨迹来防止贪心搜索过短视的算法。,,Beam Search,机器翻译及文本生成标配生成后处理手段。
+前缀微调,Concept,仅仅添加与调参置于序列最前段少许虚设提示向量来引发全量模组任务变换的轻巧手法。,,Prefix-Tuning,较之全参数训练更省。
+P-Tuning,Concept,在嵌入空间安置不固定参数伪提示使得固定主权重的语言基建顺应当下任务的范式。,,,极大优化少量离散词触发难问题。
+RAG,Model,将长上下文数据库调取嵌入大模型前置上文以辅助外接大脑记忆。,,检索生成结合框架,业界最落地的克服大语言假想的工程办法。
+Instruction Tuning,Concept,搜集大量写好并下发各种多样指令且标注期望长形式多轮回复来打磨指令遵从性的举措。,,指令微调,模型好不好用、懂不懂话的关键。
+思维链,Concept,向语言模型展示一段段包含了中间严密过渡推论环节文本以激发它自我延展推演长图景深逻辑机制。,,"CoT, Chain-of-Thought",开启大模型内部奥本海默级数学潜能。
+大语言模型,Concept,参数体量跨越数十乃至数千亿、具有庞大浮罗泛化智能表征的高阶计算聚合物。,,"LLM, Large Language Model",具备涌现智能。
+BLEU,Metric,机器翻译领域最为古老应用广泛之基于精确对应共现短语惩罚过短项的自动量化刻度。,,Bilingual Evaluation Understudy,缺乏对深层同义词的弹性。
+ROUGE,Metric,聚焦于多侧度如字串回忆追溯并常作为各类自动纲要浓缩判定试金石的量表体系。,,Recall-Oriented Understudy for Gisting Evaluation,更侧重召回率(Recall)。
+困惑度,Metric,考量一段确信文本序列在一套已知语言统计模型下计算出的平均分支抉择茫然或疑虑刻度。,,"Perplexity, PPL",语言模型最原初底层的优劣判词。
+F1 Score,Metric,综合考量精度（精确打击）和召回度（搜索殆尽）的谐调均匀综合准绳度量。,,F-measure,二分类与实体标记中不可或缺的判定数。
+语义分析,Task,分析并理解自然语言文本的深层语义含义。,,Semantic Analysis,涵盖词义消歧、语义角色标注等。
+语用学,Concept,研究语言在实际使用中的意义和效果的学科。,,Pragmatics,关注上下文对意义的影响。
+句法分析,Task,分析句子的语法结构，构建短语结构树或依存树。,,Syntactic Parsing,包含成分句法和依存句法两大路线。
+语义角色标注,Task,标注出句子中谓词的各论元所扮演的语义角色。,,"SRL, Semantic Role Labeling",回答谁对谁做了什么。
+共指消解,Task,识别文本中指代同一实体的不同表达。,,Coreference Resolution,对话理解和摘要生成的基础。
+词义消歧,Task,在上下文中确定多义词的具体含义。,,"WSD, Word Sense Disambiguation",经典NLP难题之一。
+信息检索,Task,从大规模文档集合中查找满足用户信息需求的相关文档。,,"IR, Information Retrieval",搜索引擎的核心技术。
+文本蕴含,Task,判断给定前提文本是否蕴含假设文本的语义关系。,,"Textual Entailment, RTE",自然语言推理的前身。
+事件抽取,Task,从文本中识别和抽取事件及其参与者和属性。,,Event Extraction,信息提取的高级形式。
+文档摘要,Task,从长文档中提取或生成核心内容概要。,,Document Summarization,分抽取式和生成式两种方法。
+关键词提取,Task,从文本中自动识别出最能代表文本主题的词或短语。,,Keyword Extraction,文本索引和分类的前置步骤。
+文本纠错,Task,自动检测和纠正文本中的拼写、语法错误。,,"Grammatical Error Correction, GEC",输入法和写作助手的核心。
+语音识别,Task,将人类语音信号转换为对应文本的技术。,,"ASR, Speech Recognition",NLP的上游输入来源之一。
+语音合成,Task,将文本转换为自然流畅的语音信号。,,"TTS, Text-to-Speech",智能助理的声音输出。
+多模态学习,Task,融合文本、图像、音频等多种模态信息的学习方法。,,Multimodal Learning,GPT-4等新一代模型的关键能力。
+跨语言NLP,Task,在不同语言之间迁移NLP模型能力的研究方向。,,Cross-lingual NLP,解决低资源语言的NLP问题。
+文本匹配,Task,计算两段文本之间的语义相似程度。,,Text Matching,搜索、推荐、去重的基础。
+意图识别,Task,识别用户输入文本背后的真实意图和目标。,,Intent Detection,对话系统的核心组件。
+槽填充,Task,从用户话语中提取任务相关的关键信息片段。,,Slot Filling,与意图识别共同构成NLU核心。
+实体链接,Task,将识别出的实体链接到知识库中的对应条目。,,"Entity Linking, EL",知识图谱应用的关键环节。
+知识问答,Task,基于结构化知识库回答用户的自然语言问题。,,KBQA,知识图谱的典型应用场景。
+文本聚类,Task,将相似主题的文本自动归为一组。,,Text Clustering,话题发现和文档组织的基础。
+反向传播,Concept,通过计算损失函数对各参数的梯度来更新神经网络权重的核心算法。,,"Backpropagation, BP",所有神经网络训练的基石。
+梯度下降,Concept,沿损失函数梯度的反方向迭代更新参数以最小化目标的优化方法。,,"Gradient Descent, SGD",机器学习优化的基本框架。
+梯度消失,Concept,深层网络训练时梯度逐层缩小趋近于零导致底层参数无法有效更新的问题。,,Vanishing Gradient,LSTM和残差连接的出现动机。
+梯度爆炸,Concept,深层网络中梯度逐层放大导致数值溢出的问题。,,Exploding Gradient,梯度裁剪是常用解决方案。
+Dropout,Concept,训练时随机关闭部分神经元以防止过拟合的正则化技术。,,,简单有效的泛化利器。
+批归一化,Concept,对每层网络的输入进行归一化处理以稳定训练的技术。,,"Batch Normalization, BN",加速收敛且降低对初始化的敏感度。
+层归一化,Concept,在每个样本的特征维度上进行归一化，适合序列模型。,,"Layer Normalization, LN",Transformer中标配的归一化方式。
+残差连接,Concept,将输入直接加到输出上的跳跃连接，缓解深层网络退化问题。,,"Residual Connection, Skip Connection",Transformer每一层的标配结构。
+Softmax,Concept,将向量转换为概率分布的激活函数。,softmax(x_i) = exp(x_i) / sum(exp(x_j)),,分类任务输出层的标准选择。
+ReLU,Concept,非线性激活函数，负值输出0，正值保持不变。,"ReLU(x) = max(0, x)",Rectified Linear Unit,深度学习中最常用的激活函数。
+GELU,Concept,高斯误差线性单元，BERT和GPT中使用的平滑激活函数。,,Gaussian Error Linear Unit,在Transformer模型中表现优异。
+过拟合,Concept,模型在训练集上表现优秀但在测试集上表现差的现象。,,Overfitting,机器学习中最常见的问题之一。
+欠拟合,Concept,模型过于简单，无法捕捉数据中的模式。,,Underfitting,需要增加模型复杂度或训练时间。
+正则化,Concept,通过添加约束或惩罚项来防止模型过拟合的技术类别。,,Regularization,包括L1/L2正则化、Dropout等。
+学习率,Concept,控制参数更新步幅大小的超参数。,,Learning Rate,深度学习中最重要的超参数之一。
+损失函数,Concept,衡量模型预测值与真实值之间差异的函数。,,Loss Function,训练目标的数学表达。
+注意力分数,Concept,衡量序列中各位置之间关联强度的数值。,,Attention Score,注意力机制的核心计算输出。
+嵌入层,Concept,将离散符号映射为连续稠密向量表示的网络层。,,Embedding Layer,所有NLP模型的第一层。
+Token,Concept,文本经分词后得到的基本单元，可以是词、子词或字符。,,"标记, 词元",模型处理文本的最小粒度。
+DistilBERT,Model,通过知识蒸馏将BERT压缩为60%大小但保留97%性能的轻量模型。,,,速度提升60%的高效BERT变体。
+ELECTRA,Model,使用替换标记检测代替掩码语言模型的高效预训练方法。,,,用更少的计算达到相同的性能水平。
+Whisper,Model,OpenAI开发的通用语音识别模型，支持多语言和翻译。,,,在多种语音任务上表现卓越。
+DALL-E,Model,OpenAI开发的文本到图像生成模型。,,,文本驱动的创意图像生成。
+Gemini,Model,Google推出的多模态大语言模型，原生支持文本、图像、音频等。,,,Google的旗舰AI模型。
+Mistral,Model,法国初创公司Mistral AI推出的高效开源大语言模型。,,,以小参数量实现大模型级别性能。
+Phi,Model,微软研究院推出的小体量但性能优秀的语言模型系列。,,,证明了高质量数据比体量更重要。
+GLM,Model,清华大学开发的通用语言模型，采用自回归填空方法。,,ChatGLM,中文大模型领域的代表之一。
+文心一言,Model,百度推出的大语言模型对话产品。,,ERNIE Bot,基于ERNIE系列模型的商业产品。
+CNN,Model,卷积神经网络，通过卷积操作提取局部特征的深度学习架构。,,Convolutional Neural Network,图像处理的经典模型，在NLP中也有广泛应用。
+Attention-RNN,Model,在RNN基础上加入注意力机制的混合模型架构。,,,Transformer出现前的主流Seq2Seq方案。
+Transformer-XL,Model,通过段级循环机制扩展Transformer处理超长序列的能力。,,,XLNet的基础架构。
+GPT-3.5,Model,ChatGPT背后的基础模型，是GPT-3的改进版本。,,,InstructGPT系列的代表。
+Llama 2,Model,Meta发布的LLaMA的第二代开源大语言模型。,,,支持更长上下文和更好的安全对齐。
+Llama 3,Model,Meta发布的第三代开源大语言模型。,,,在多项基准上达到开源模型最优水平。
+Vicuna,Model,基于LLaMA微调的开源对话模型。,,,早期开源社区的热门微调模型。
+DeepMind,Organization,Alphabet旗下的人工智能研究实验室。,,Google DeepMind,AlphaGo和Gemini的诞生地。
+Mistral AI,Organization,法国人工智能初创公司，专注高效大模型研发。,,,欧洲AI领域的领军者。
+阿里巴巴,Organization,中国互联网科技巨头，旗下有达摩院等AI研究机构。,,"Alibaba, 达摩院",Qwen系列大模型的开发者。
+幻方量化,Organization,深度求索DeepSeek背后的中国AI公司。,,DeepSeek团队,以量化交易起家的AI研究团队。
+Explosion,Organization,spaCy和Prodigy等NLP工具的开发商。,,,工业级NLP工具的创建者。
+CMU,Organization,卡内基梅隆大学，人工智能和NLP研究的顶尖学府。,,Carnegie Mellon University,XLNet等重要模型的诞生地。
+北京大学,Organization,中国顶级学府之一，在NLP领域有深厚积累。,,PKU,拥有多个NLP相关实验室和研究组。
+复旦大学,Organization,中国NLP研究重镇之一。,,Fudan,在知识图谱和自然语言理解方面有显著贡献。
+Andrew Ng,Researcher,斯坦福大学教授，深度学习领域的重要传播者和教育者。,,吴恩达,Coursera深度学习课程创始人。
+Fei-Fei Li,Researcher,斯坦福大学教授，ImageNet数据集的创始人。,,李飞飞,计算机视觉和AI伦理的推动者。
+Sam Altman,Researcher,OpenAI首席执行官，推动了ChatGPT的商业化。,,,AI行业最具影响力的商业领袖之一。
+Demis Hassabis,Researcher,DeepMind联合创始人兼CEO，2024年诺贝尔化学奖得主。,,,AlphaFold和Gemini的幕后推手。
+ImageNet,Dataset,包含超过1400万张图像的大规模视觉数据集。,,,深度学习革命的导火索。
+SST-2,Dataset,斯坦福情感树库，二分类情感分析基准。,,Stanford Sentiment Treebank,GLUE基准的一部分。
+IMDB,Dataset,用于二分类情感分析的大规模电影评论数据集。,,,情感分析领域最常用的基准之一。
+AG News,Dataset,包含四类新闻文章的文本分类数据集。,,,文本分类的入门常用基准。
+MRPC,Dataset,微软研究院句子对释义语料库。,,Microsoft Research Paraphrase Corpus,语义相似度任务的经典数据集。
+Alpaca,Dataset,斯坦福大学生成的52K条指令跟随数据。,,Stanford Alpaca,开启了低成本指令微调的热潮。
+WebText,Dataset,从Reddit高质量链接中爬取的大规模网页文本。,,,GPT-2的训练数据来源。
+PaddlePaddle,Framework,百度推出的开源深度学习平台。,,飞桨,中文NLP生态最完善的国产框架。
+JAX,Framework,Google开发的高性能数值计算和自动微分库。,,,TPU原生支持，速度极快。
+Keras,Framework,高级神经网络API，支持TensorFlow等多个后端。,,,以易用性著称的深度学习框架。
+DeepSpeed,Framework,微软开发的大规模分布式训练优化库。,,,万亿参数模型训练的关键支撑。
+vLLM,Framework,用于高效大语言模型推理和服务的开源库。,,,采用PagedAttention技术加速推理。
+Hugging Face Hub,Framework,最大的开源模型和数据集共享平台。,,,AI民主化的重要基础设施。
+Accuracy,Metric,分类任务中预测正确样本占总样本的比例。,,准确率,最直观的评价指标。
+Precision,Metric,预测为正例的样本中实际为正例的比例。,,"精确率, 查准率",关注误报率。
+Recall,Metric,实际为正例的样本中被正确预测的比例。,,"召回率, 查全率",关注漏报率。
+AUC,Metric,ROC曲线下的面积，衡量二分类器的总体性能。,,Area Under Curve,不受阈值选择影响。
+METEOR,Metric,综合考虑精确率、召回率和词干匹配的机器翻译自动评价指标。,,,比BLEU更好地反映人类判断。
+BERTScore,Metric,利用BERT嵌入计算文本相似度的评价指标。,,,基于语义而非表面形式的评估。
+CIDEr,Metric,图像描述生成任务中基于TF-IDF加权的评价指标。,,,特别设计用于图像描述评估。
+ImageNet Paper,Publication,ImageNet大规模视觉数据集的开创性论文。,,ImageNet: A Large-Scale Hierarchical Image Database,启动了深度学习革命。
+Dropout Paper,Publication,提出Dropout正则化技术的经典论文。,,,深度学习正则化的里程碑。
+ResNet Paper,Publication,提出残差网络的革命性论文。,,Deep Residual Learning,使得训练超深网络成为可能。
+Seq2Seq Paper,Publication,提出序列到序列学习框架的开创性论文。,,Sequence to Sequence Learning with Neural Networks,神经机器翻译的奠基之作。
+文本处理,Task,一般性的系统文字加工梳理统配工程。,,,
+长文本处理,Task,突破有限滑动窗口极限吞吐理解长句段及百叶篇章。,,,
+编程助手,Task,由大型算法网络协助开发人员撰写、校验并调试代码段落。,,,
+文本大模型集成,Task,汇总和调用单一或诸多大模型完成复杂系统性规划调配架构。,,,
+Key,Concept,注意力矩阵计算当中的键值表示向。,,,
+Query,Concept,注意力矩阵计算查询指令表示向。,,,
+Value,Concept,注意力机制加权依据提取的实体信息数值表征载体。,,,
+词聚合矩阵,Concept,古典词向量用以表观关联频次的共现网络记录矩阵。,,,
+对话大模型对齐,Task,促使回答合规及对人类心理习惯顺滑的一种强制化驯化约束任务。,,,
+词解,Concept,基础字词含义剖析还原机制。,,,
+词汇处理,Task,泛指停用词剔除过滤等所有初阶的预清洗模块流程。,,,
+信息提取,Task,将混沌无序未切割平铺语句压缩提取装载进高密度规制卡槽结构的统括。,,,
+数据抓取,Task,借助程序在网络汪洋中嗅探收集喂养模型训练原始数据素材的行为操作。,,,

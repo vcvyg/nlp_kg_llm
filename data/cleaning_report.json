@@ -1,0 +1,13 @@
+{
+  "raw_entity_count": 1615,
+  "clean_entity_count": 1183,
+  "raw_relation_count": 2307,
+  "clean_relation_count": 731,
+  "dropped_empty_or_garbled_entities": 0,
+  "dropped_shadow_concepts": 56,
+  "dropped_short_empty_concepts": 371,
+  "dropped_invalid_relation_endpoints": 1549,
+  "dropped_invalid_relation_type": 27,
+  "entities_clean_path": "data\\nlp_entities_clean.csv",
+  "relations_clean_path": "data\\nlp_relations_clean.csv"
+}

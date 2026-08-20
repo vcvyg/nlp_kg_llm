@@ -1,0 +1,11 @@
+Recurrent Neural Networks (RNN) are a class of neural networks designed for 
+                sequential data. Long Short-Term Memory (LSTM) is an advanced RNN architecture 
+                that evolved from basic RNN to solve the vanishing gradient problem.
+                
+                LSTM was proposed by Hochreiter and Schmidhuber in 1997. The architecture 
+                contains memory cells and gating mechanisms. LSTM has been widely applied to 
+                machine translation, speech recognition, and text generation.
+                
+                Before the Transformer era, LSTM was the dominant architecture for sequence 
+                modeling tasks. Seq2Seq models combine LSTM encoder and decoder for tasks 
+                like machine translation.

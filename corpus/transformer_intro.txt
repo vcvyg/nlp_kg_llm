@@ -1,0 +1,12 @@
+Transformer is a deep learning model architecture introduced in the paper 
+                "Attention Is All You Need" by Vaswani et al. in 2017. The model was 
+                developed by researchers at Google Brain and Google Research. 
+                
+                The Transformer architecture is based entirely on attention mechanisms, 
+                specifically the self-attention mechanism, dispensing with recurrence and 
+                convolutions entirely. This makes it more parallelizable and requires 
+                significantly less time to train.
+                
+                Transformer is widely applied to natural language processing tasks including 
+                machine translation, text classification, and question answering. The model 
+                uses multi-head attention and positional encoding mechanisms.

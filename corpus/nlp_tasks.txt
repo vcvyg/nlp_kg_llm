@@ -1,0 +1,12 @@
+Natural Language Processing encompasses various downstream tasks. Named Entity 
+                Recognition (NER) identifies entities in text. Machine Translation translates 
+                text between languages. Question Answering systems provide answers to natural 
+                language questions.
+                
+                Text Classification categorizes documents into predefined categories. Sentiment 
+                Analysis determines the emotional tone of text. Information Extraction extracts 
+                structured information from unstructured text.
+                
+                Modern NLP models like BERT, GPT, and Transformer have significantly improved 
+                performance on these tasks. These models are typically pre-trained on large 
+                corpora and then fine-tuned on task-specific datasets.

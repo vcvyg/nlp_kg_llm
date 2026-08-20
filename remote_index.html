@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NLP 知识图谱智能问答系统</title>
+
+    <!-- Vue 3 -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <!-- ECharts 5 -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <!-- MathJax -->
+    <script>
+        window.MathJax = {
+            tex: { inlineMath: [['\\(', '\\)'], ['$', '$']], displayMath: [['\\[', '\\]'], ['$$', '$$']] },
+            options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea'] }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-light: #818cf8;
+            --primary-dark: #3730a3;
+            --accent: #10b981;
+            --bg-color: #f3f4f6;
+            --panel-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --text-soft: #9ca3af;
+            --border-color: #e5e7eb;
+            --border-soft: #f1f5f9;
+            --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
+            --shadow-lg: 0 10px 40px -10px rgba(0, 0, 0, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%);
+            color: var(--text-main);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        #app {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ============ 顶部品牌条 ============ */
+        .topbar {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(79, 70, 229, 0.25);
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            backdrop-filter: blur(10px);
+        }
+
+        .brand-text h1 {
+            font-size: 1.15em;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+
+        .brand-text p {
+            font-size: 0.78em;
+            opacity: 0.85;
+            margin-top: 2px;
+        }
+
+        .topbar-stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .stat-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            font-size: 0.85em;
+        }
+
+        .stat-chip strong {
+            font-size: 1.1em;
+            font-weight: 700;
+        }
+
+        .stat-chip .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            box-shadow: 0 0 6px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        .neo4j-btn {
+            padding: 8px 18px;
+            background: rgba(255, 255, 255, 0.15);
+            color: white;
+            text-decoration: none;
+            border-radius: 20px;
+            font-size: 0.85em;
+            transition: all 0.2s;
+            backdrop-filter: blur(10px);
+        }
+
+        .neo4j-btn:hover {
+            background: rgba(255, 255, 255, 0.28);
+            transform: translateY(-1px);
+        }
+
+        /* ============ 主体布局 ============ */
+        .main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: minmax(380px, 38%) 1fr;
+            gap: 16px;
+            padding: 16px;
+            overflow: hidden;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border-radius: 14px;
+            box-shadow: var(--shadow-md);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ============ 聊天面板 ============ */
+        .chat-panel {
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--border-soft);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .panel-title .icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #4f46e5, #818cf8);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9em;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.72em;
+            font-weight: 500;
+        }
+
+        .chip-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .chip-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .chat-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #fafbff 0%, #f8fafc 100%);
+        }
+
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-container::-webkit-scrollbar-thumb {
+            background: #d1d5db;
+            border-radius: 3px;
+        }
+
+        .message {
+            margin-bottom: 16px;
+            display: flex;
+            animation: msgIn 0.3s ease-out;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        @keyframes msgIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .msg-bubble {
+            padding: 12px 16px;
+            border-radius: 14px;
+            max-width: 85%;
+            line-height: 1.55;
+            font-size: 0.92em;
+        }
+
+        .message.user .msg-bubble {
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.bot .msg-bubble {
+            background: white;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-bottom-left-radius: 4px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .msg-meta {
+            font-size: 0.75em;
+            color: var(--text-soft);
+            margin-top: 6px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .msg-meta .tag-link {
+            color: var(--primary);
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .msg-meta .tag-link:hover {
+            text-decoration: underline;
+        }
+
+        .chat-input-area {
+            padding: 14px 16px;
+            background: white;
+            border-top: 1px solid var(--border-soft);
+        }
+
+        .examples {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .example-btn {
+            background: #f1f5f9;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 5px 12px;
+            border-radius: 14px;
+            cursor: pointer;
+            font-size: 0.78em;
+            transition: all 0.15s;
+        }
+
+        .example-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background: #eef2ff;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .input-row input {
+            flex: 1;
+            padding: 11px 18px;
+            border: 1px solid var(--border-color);
+            border-radius: 22px;
+            font-size: 0.92em;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-row input:focus {
+            border-color: var(--primary);
+        }
+
+        .input-row button {
+            padding: 0 22px;
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            color: white;
+            border: none;
+            border-radius: 22px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9em;
+            transition: all 0.2s;
+        }
+
+        .input-row button:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3);
+        }
+
+        .input-row button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 0;
+        }
+
+        .typing-indicator span {
+            height: 7px;
+            width: 7px;
+            background: var(--primary);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .typing-indicator span:nth-child(1) {
+            animation-delay: -0.32s;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: -0.16s;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            80%,
+            100% {
+                transform: scale(0);
+            }
+
+            40% {
+                transform: scale(1);
+            }
+        }
+
+        /* ============ 图谱面板 ============ */
+        .graph-panel {
+            position: relative;
+        }
+
+        .graph-toolbar {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-soft);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            flex-shrink: 0;
+            background: linear-gradient(180deg, #fafbff 0%, white 100%);
+        }
+
+        .tool-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tool-group label {
+            font-size: 0.8em;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .search-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 180px;
+            max-width: 280px;
+        }
+
+        .search-wrap input {
+            width: 100%;
+            padding: 7px 14px 7px 32px;
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            font-size: 0.85em;
+            outline: none;
+            background: white;
+        }
+
+        .search-wrap input:focus {
+            border-color: var(--primary);
+        }
+
+        .search-wrap::before {
+            content: '🔍';
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8em;
+            pointer-events: none;
+        }
+
+        .search-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 4px;
+            background: white;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            box-shadow: var(--shadow-lg);
+            max-height: 260px;
+            overflow-y: auto;
+            z-index: 50;
+        }
+
+        .search-item {
+            width: 100%;
+            padding: 8px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-soft);
+            border-left: none;
+            border-right: none;
+            border-top: none;
+            font-size: 0.85em;
+            font-family: inherit;
+            color: inherit;
+            background: transparent;
+            text-align: left;
+        }
+
+        .search-item:last-child {
+            border-bottom: none;
+        }
+
+        .search-item:hover,
+        .search-item:focus,
+        .search-item.active {
+            background: #f8fafc;
+            outline: none;
+        }
+
+        .search-item:focus-visible {
+            box-shadow: inset 0 0 0 2px rgba(79, 70, 229, 0.28);
+        }
+
+        .search-item .color-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .search-item .entity-type {
+            font-size: 0.72em;
+            color: var(--text-soft);
+            margin-left: auto;
+        }
+
+        .ctrl-btn {
+            padding: 7px 14px;
+            background: white;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            cursor: pointer;
+            border-radius: 18px;
+            font-size: 0.82em;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .ctrl-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .ctrl-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .ctrl-btn.primary {
+            background: linear-gradient(135deg, #4f46e5, #6366f1);
+            border: none;
+            color: white;
+        }
+
+        .depth-selector select {
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            font-size: 0.82em;
+            background: white;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .graph-body {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #graphChart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .graph-empty {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 10px;
+            color: var(--text-soft);
+            font-size: 0.95em;
+            pointer-events: none;
+        }
+
+        .graph-empty .big-icon {
+            font-size: 3em;
+            opacity: 0.3;
+        }
+
+        /* ============ 节点详情浮层 ============ */
+        .node-detail {
+            position: absolute;
+            right: 16px;
+            top: 70px;
+            width: 280px;
+            max-height: calc(100% - 90px);
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.15);
+            padding: 16px;
+            z-index: 40;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color);
+            animation: slideIn 0.25s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .node-detail .close-x {
+            position: absolute;
+            right: 10px;
+            top: 10px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #f3f4f6;
+            border: none;
+            cursor: pointer;
+            font-size: 0.9em;
+            color: var(--text-muted);
+        }
+
+        .node-detail .close-x:hover {
+            background: #e5e7eb;
+        }
+
+        .node-detail .node-type-tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 0.72em;
+            color: white;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .node-detail h3 {
+            font-size: 1.05em;
+            color: var(--text-main);
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+
+        .node-detail .desc {
+            font-size: 0.85em;
+            color: var(--text-muted);
+            line-height: 1.55;
+            margin-bottom: 14px;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .node-detail .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* ============ 图例 ============ */
+        .graph-legend {
+            position: absolute;
+            left: 16px;
+            bottom: 16px;
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 10px 12px;
+            max-width: 260px;
+            z-index: 30;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .graph-legend .legend-title {
+            font-size: 0.75em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .legend-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 8px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.76em;
+            cursor: pointer;
+            padding: 2px 6px;
+            border-radius: 8px;
+            transition: all 0.15s;
+        }
+
+        .legend-item:hover {
+            background: #f3f4f6;
+        }
+
+        .legend-item.disabled {
+            opacity: 0.35;
+        }
+
+        .legend-item .ld-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        /* ============ 状态指示 ============ */
+        .graph-loading {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(2px);
+            z-index: 35;
+        }
+
+        .graph-loading .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #e5e7eb;
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .breadcrumb {
+            font-size: 0.82em;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .breadcrumb .crumb-item {
+            color: var(--text-main);
+            font-weight: 500;
+        }
+
+        .breadcrumb .arrow {
+            opacity: 0.5;
+        }
+
+        /* ============ 响应式 ============ */
+        @media (max-width: 1000px) {
+            .main {
+                grid-template-columns: 1fr;
+                grid-template-rows: 40% 1fr;
+            }
+
+            .node-detail {
+                width: 240px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- 顶部品牌条 -->
+        <div class="topbar">
+            <div class="brand">
+                <div class="brand-logo">🧠</div>
+                <div class="brand-text">
+                    <h1>NLP 知识图谱智能问答系统</h1>
+                    <p>自然语言处理领域 · 知识图谱可视化 · 大模型增强问答</p>
+                </div>
+            </div>
+            <div class="topbar-stats">
+                <div class="stat-chip"><span class="dot"></span><strong>{{ stats.nodes }}</strong> 节点</div>
+                <div class="stat-chip"><strong>{{ stats.relationships }}</strong> 关系</div>
+                <div class="stat-chip" v-if="stats.llm_enabled"><span class="dot"></span>大模型</div>
+                <a href="http://10.100.132.164:8002" target="_blank" class="neo4j-btn">Neo4j ↗</a>
+            </div>
+        </div>
+
+        <!-- 主体 -->
+        <div class="main">
+            <!-- 左侧：聊天面板 -->
+            <div class="panel chat-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <div class="icon">💬</div>
+                        <span>智能问答</span>
+                    </div>
+                    <span class="chip chip-info">KBQA + LLM</span>
+                </div>
+                <div class="chat-container" ref="chatContainer">
+                    <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
+                        <div class="msg-bubble">
+                            <div v-if="msg.loading" class="typing-indicator">
+                                <span></span><span></span><span></span>
+                            </div>
+                            <template v-else>
+                                <div v-html="formatBotText(msg.content)"></div>
+                                <div class="msg-meta"
+                                    v-if="msg.role === 'bot' && msg.matched_nodes && msg.matched_nodes.length">
+                                    <span>🎯 相关节点:</span>
+                                    <a v-for="node in msg.matched_nodes.slice(0, 5)" :key="node" class="tag-link"
+                                        @click="focusOnEntity(node)">{{ node }}</a>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <div class="examples">
+                        <button v-for="ex in examples" :key="ex" class="example-btn" @click="askQuestion(ex)">💡 {{ ex
+                            }}</button>
+                    </div>
+                    <div class="input-row">
+                        <input v-model="currentQuestion" @keyup.enter="sendQuestion" :disabled="isAsking"
+                            placeholder="输入你想了解的 NLP 问题..." />
+                        <button @click="sendQuestion" :disabled="isAsking">
+                            {{ isAsking ? '...' : '发送' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：图谱可视化面板 -->
+            <div class="panel graph-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        <div class="icon">🕸️</div>
+                        <span>知识图谱可视化</span>
+                    </div>
+                    <div class="breadcrumb">
+                        <span v-if="viewMode === 'full'" class="crumb-item">全景图谱</span>
+                        <template v-else>
+                            <span class="tag-link" @click="resetToFullGraph">全景图谱</span>
+                            <span class="arrow">›</span>
+                            <span class="crumb-item">{{ centerEntity }} ({{ subgraphDepth }}跳)</span>
+                        </template>
+                    </div>
+                </div>
+                <div class="graph-toolbar">
+                    <div class="search-wrap">
+                        <input v-model="searchQuery" @input="onSearch" @focus="searchFocus = true" @blur="onSearchBlur"
+                            @keydown.down.prevent="moveSearchSelection(1)"
+                            @keydown.up.prevent="moveSearchSelection(-1)"
+                            @keydown.enter.prevent="selectActiveSearchResult"
+                            @keydown.esc="closeSearchResults"
+                            placeholder="搜索节点..." role="combobox" aria-label="搜索节点"
+                            aria-autocomplete="list" aria-controls="node-search-results"
+                            :aria-expanded="String(searchFocus && searchResults.length > 0)"
+                            :aria-activedescendant="activeSearchOptionId" />
+                        <div v-if="searchFocus && searchResults.length" id="node-search-results" class="search-dropdown"
+                            role="listbox" aria-label="节点搜索结果">
+                            <button v-for="(item, index) in searchResults" :key="item.name" type="button"
+                                class="search-item" :class="{ active: index === activeSearchIndex }"
+                                role="option" :id="searchOptionId(index)"
+                                :aria-selected="String(index === activeSearchIndex)"
+                                @mousedown.prevent="selectSearchResult(item)"
+                                @focus="activeSearchIndex = index">
+                                <span class="color-dot" :style="{ background: item.color }"></span>
+                                <span>{{ item.name }}</span>
+                                <span class="entity-type">{{ item.type }}</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="tool-group depth-selector" v-if="viewMode === 'entity'">
+                        <label>深度</label>
+                        <select v-model.number="subgraphDepth" @change="refreshGraph">
+                            <option :value="1">1 跳</option>
+                            <option :value="2">2 跳</option>
+                            <option :value="3">3 跳</option>
+                        </select>
+                    </div>
+                    <button class="ctrl-btn" @click="refreshGraph">🔄 刷新</button>
+                    <button class="ctrl-btn" @click="resetToFullGraph" v-if="viewMode === 'entity'">
+                        ⌂ 全景
+                    </button>
+                    <button class="ctrl-btn primary" @click="exportGraph">📷 导出</button>
+                </div>
+
+                <div class="graph-body">
+                    <div id="graphChart" ref="graphChart"></div>
+
+                    <div v-if="graphLoading" class="graph-loading">
+                        <div class="spinner"></div>
+                    </div>
+
+                    <div v-if="!graphLoading && !graphData.nodes.length" class="graph-empty">
+                        <div class="big-icon">🕸️</div>
+                        <div>暂无图谱数据，请先构建知识图谱</div>
+                    </div>
+
+                    <!-- 节点详情 -->
+                    <div v-if="selectedNode" class="node-detail">
+                        <button class="close-x" @click="selectedNode = null">✕</button>
+                        <span class="node-type-tag" :style="{ background: typeColor(selectedNode.type) }">
+                            {{ selectedNode.type }}
+                        </span>
+                        <h3>{{ selectedNode.name }}</h3>
+                        <div class="desc">
+                            {{ selectedNode.description || '暂无描述信息' }}
+                        </div>
+                        <div class="actions">
+                            <button class="ctrl-btn primary" @click="focusOnEntity(selectedNode.name)">
+                                🎯 展开关系网
+                            </button>
+                            <button class="ctrl-btn" @click="askAboutNode(selectedNode.name)">
+                                💬 问答
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 类型图例 -->
+                    <div v-if="graphData.categories.length" class="graph-legend">
+                        <div class="legend-title">节点类型 (点击过滤)</div>
+                        <div class="legend-list">
+                            <div v-for="cat in graphData.categories" :key="cat.name"
+                                :class="['legend-item', { disabled: disabledTypes.includes(cat.name) }]"
+                                @click="toggleType(cat.name)">
+                                <span class="ld-dot" :style="{ background: cat.itemStyle.color }"></span>
+                                <span>{{ cat.name }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, onMounted, nextTick, computed, watch } = Vue;
+
+        const API = '';  // 同源请求：由 FastAPI 同一端口同时托管前端和 API，内网部署下直接访问 http://<服务器IP>:8001
+
+        createApp({
+            setup() {
+                // ------------- 状态 -------------
+                const messages = ref([
+                    { role: 'bot', content: '你好！我是 NLP 知识图谱问答助手，可以提问，也可以在右侧点击节点查看关系网。' }
+                ]);
+                const currentQuestion = ref('');
+                const isAsking = ref(false);
+                const chatContainer = ref(null);
+                const sessionId = ref(localStorage.getItem('kgqa_session_id') || `session-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+                localStorage.setItem('kgqa_session_id', sessionId.value);
+
+                const stats = reactive({ nodes: 0, relationships: 0, llm_enabled: false });
+                const examples = ref([
+                    'BERT 应用于什么任务', '什么是 Transformer', 'GPT 是谁开发的', 'Attention 机制'
+                ]);
+
+                // 图谱状态
+                const graphChart = ref(null);
+                const graphLoading = ref(false);
+                const graphData = reactive({ nodes: [], links: [], categories: [] });
+                const viewMode = ref('full'); // 'full' | 'entity'
+                const centerEntity = ref('');
+                const subgraphDepth = ref(1);
+                const disabledTypes = ref([]);
+                const selectedNode = ref(null);
+
+                // 搜索
+                const searchQuery = ref('');
+                const searchResults = ref([]);
+                const searchFocus = ref(false);
+                const activeSearchIndex = ref(-1);
+                let searchTimer = null;
+
+                let chartInstance = null;
+                let typeColorMap = {};
+
+                // ------------- 工具函数 -------------
+                const typeColor = (t) => typeColorMap[t] || '#999';
+
+                const scrollToBottom = () => nextTick(() => {
+                    if (chatContainer.value) {
+                        chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
+                    }
+                });
+
+                const formatBotText = (text) => {
+                    if (!text) return '';
+                    let html = text
+                        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/\n/g, '<br>');
+                    return html;
+                };
+
+                // ------------- 统计 & 类型 -------------
+                const fetchStats = async () => {
+                    try {
+                        const r = await fetch(`${API}/api/stats`);
+                        const d = await r.json();
+                        Object.assign(stats, d);
+                    } catch (e) { console.error(e); }
+                };
+
+                const fetchTypes = async () => {
+                    try {
+                        const r = await fetch(`${API}/api/types`);
+                        const d = await r.json();
+                        typeColorMap = d.entity_colors || {};
+                    } catch (e) { console.error(e); }
+                };
+
+                // ------------- 图谱数据 -------------
+                const fetchFullGraph = async (limit = 250) => {
+                    graphLoading.value = true;
+                    try {
+                        const r = await fetch(`${API}/api/graph?limit=${limit}`);
+                        const d = await r.json();
+                        graphData.nodes = d.nodes;
+                        graphData.links = d.links;
+                        graphData.categories = d.categories;
+                        viewMode.value = 'full';
+                        centerEntity.value = '';
+                        disabledTypes.value = [];
+                        renderGraph();
+                    } catch (e) {
+                        console.error('获取图谱失败', e);
+                    } finally {
+                        graphLoading.value = false;
+                    }
+                };
+
+                const fetchEntitySubgraph = async (name, depth = subgraphDepth.value) => {
+                    graphLoading.value = true;
+                    try {
+                        const r = await fetch(`${API}/api/graph/entity/${encodeURIComponent(name)}?depth=${depth}&limit=80`);
+                        const d = await r.json();
+                        if (!d.nodes || !d.nodes.length) {
+                            alert(`未找到 "${name}" 相关节点`);
+                            return;
+                        }
+                        graphData.nodes = d.nodes;
+                        graphData.links = d.links;
+                        graphData.categories = d.categories;
+                        viewMode.value = 'entity';
+                        centerEntity.value = d.center || name;
+                        disabledTypes.value = [];
+                        renderGraph();
+                    } catch (e) {
+                        console.error('获取子图失败', e);
+                    } finally {
+                        graphLoading.value = false;
+                    }
+                };
+
+                // ------------- ECharts 渲染 -------------
+                const renderGraph = () => {
+                    if (!chartInstance || !graphData.nodes.length) return;
+
+                    // 按过滤状态过滤节点
+                    const visibleNodes = graphData.nodes.filter(n => !disabledTypes.value.includes(n.type));
+                    const visibleIds = new Set(visibleNodes.map(n => n.id));
+                    const visibleLinks = graphData.links.filter(l =>
+                        visibleIds.has(l.source) && visibleIds.has(l.target));
+
+                    const option = {
+                        tooltip: {
+                            trigger: 'item',
+                            formatter: (p) => {
+                                if (p.dataType === 'node') {
+                                    return `<div style="font-weight:600;margin-bottom:4px">${p.data.name}</div>
+                                        <div style="color:#6b7280;font-size:12px">类型: ${p.data.type}</div>
+                                        <div style="color:#6b7280;font-size:12px">连接数: ${p.data.value}</div>`;
+                                } else if (p.dataType === 'edge') {
+                                    return `<div style="font-size:12px">关系: <b>${p.data.relation}</b></div>`;
+                                }
+                                return '';
+                            }
+                        },
+                        legend: [{ show: false }],
+                        animationDurationUpdate: 500,
+                        animationEasingUpdate: 'cubicOut',
+                        series: [{
+                            type: 'graph',
+                            layout: 'force',
+                            roam: true,
+                            draggable: true,
+                            focusNodeAdjacency: true,
+                            categories: graphData.categories,
+                            data: visibleNodes.map(n => ({
+                                ...n,
+                                itemStyle: n.isCenter ? { borderColor: '#ef4444', borderWidth: 3 } : undefined,
+                                label: { show: n.symbolSize > 30 || n.isCenter }
+                            })),
+                            links: visibleLinks.map(l => ({
+                                source: l.source,
+                                target: l.target,
+                                relation: l.relation,
+                                label: { show: false },
+                                lineStyle: { color: 'source', opacity: 0.5, curveness: 0.1 }
+                            })),
+                            force: {
+                                repulsion: viewMode.value === 'entity' ? 200 : 120,
+                                edgeLength: [50, 120],
+                                gravity: 0.1,
+                                friction: 0.6
+                            },
+                            label: {
+                                show: true,
+                                position: 'right',
+                                fontSize: 11,
+                                color: '#1f2937',
+                                formatter: '{b}'
+                            },
+                            labelLayout: { hideOverlap: true },
+                            edgeLabel: {
+                                show: false,
+                                fontSize: 10,
+                                color: '#6b7280',
+                                formatter: (p) => p.data.relation
+                            },
+                            emphasis: {
+                                focus: 'adjacency',
+                                lineStyle: { width: 3, opacity: 1 },
+                                label: { fontSize: 13, fontWeight: 'bold' },
+                                edgeLabel: { show: true }
+                            },
+                            lineStyle: { color: 'source', width: 1, opacity: 0.5 }
+                        }]
+                    };
+
+                    chartInstance.setOption(option, true);
+                };
+
+                const highlightNodes = (names) => {
+                    if (!chartInstance || !names || !names.length) return;
+                    const nameSet = new Set(names.map(n => n.toLowerCase()));
+                    const targets = graphData.nodes
+                        .map((n, i) => ({ idx: i, n }))
+                        .filter(x => nameSet.has(x.n.name.toLowerCase()));
+                    if (targets.length) {
+                        targets.forEach(t => {
+                            chartInstance.dispatchAction({
+                                type: 'highlight', seriesIndex: 0, dataIndex: t.idx
+                            });
+                        });
+                    }
+                };
+
+                const toggleType = (typeName) => {
+                    if (disabledTypes.value.includes(typeName)) {
+                        disabledTypes.value = disabledTypes.value.filter(t => t !== typeName);
+                    } else {
+                        disabledTypes.value = [...disabledTypes.value, typeName];
+                    }
+                    renderGraph();
+                };
+
+                const refreshGraph = () => {
+                    if (viewMode.value === 'full') fetchFullGraph();
+                    else fetchEntitySubgraph(centerEntity.value, subgraphDepth.value);
+                };
+
+                const resetToFullGraph = () => { fetchFullGraph(); };
+
+                const focusOnEntity = (name) => {
+                    selectedNode.value = null;
+                    fetchEntitySubgraph(name, subgraphDepth.value);
+                };
+
+                const exportGraph = () => {
+                    if (!chartInstance) return;
+                    const url = chartInstance.getDataURL({ pixelRatio: 2, backgroundColor: '#fff' });
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `graph-${viewMode.value === 'entity' ? centerEntity.value : 'full'}-${Date.now()}.png`;
+                    a.click();
+                };
+
+                // ------------- 搜索 -------------
+                const onSearch = () => {
+                    clearTimeout(searchTimer);
+                    const q = searchQuery.value.trim();
+                    if (!q) {
+                        searchResults.value = [];
+                        activeSearchIndex.value = -1;
+                        return;
+                    }
+                    searchTimer = setTimeout(async () => {
+                        try {
+                            const r = await fetch(`${API}/api/search?q=${encodeURIComponent(q)}&limit=15`);
+                            const d = await r.json();
+                            searchResults.value = d.results || [];
+                            activeSearchIndex.value = searchResults.value.length ? 0 : -1;
+                        } catch (e) { console.error(e); }
+                    }, 200);
+                };
+
+                const onSearchBlur = () => {
+                    setTimeout(() => { searchFocus.value = false; }, 150);
+                };
+
+                const searchOptionId = (index) => `node-search-option-${index}`;
+
+                const activeSearchOptionId = computed(() => {
+                    if (!searchFocus.value || activeSearchIndex.value < 0) return null;
+                    return searchOptionId(activeSearchIndex.value);
+                });
+
+                const moveSearchSelection = (step) => {
+                    if (!searchResults.value.length) return;
+                    searchFocus.value = true;
+                    const next = activeSearchIndex.value + step;
+                    activeSearchIndex.value = (next + searchResults.value.length) % searchResults.value.length;
+                };
+
+                const selectActiveSearchResult = () => {
+                    if (!searchResults.value.length) return;
+                    const index = activeSearchIndex.value >= 0 ? activeSearchIndex.value : 0;
+                    selectSearchResult(searchResults.value[index]);
+                };
+
+                const closeSearchResults = () => {
+                    searchFocus.value = false;
+                    activeSearchIndex.value = -1;
+                };
+
+                const selectSearchResult = (item) => {
+                    searchQuery.value = '';
+                    searchResults.value = [];
+                    searchFocus.value = false;
+                    activeSearchIndex.value = -1;
+                    focusOnEntity(item.name);
+                };
+
+                // ------------- 问答 -------------
+                const askQuestion = (q) => {
+                    currentQuestion.value = q;
+                    sendQuestion();
+                };
+
+                const askAboutNode = (name) => {
+                    selectedNode.value = null;
+                    currentQuestion.value = `什么是 ${name}`;
+                    sendQuestion();
+                };
+
+                const sendQuestion = async () => {
+                    const q = currentQuestion.value.trim();
+                    if (!q || isAsking.value) return;
+
+                    messages.value.push({ role: 'user', content: q });
+                    const loadingMsg = { role: 'bot', loading: true };
+                    messages.value.push(loadingMsg);
+                    currentQuestion.value = '';
+                    isAsking.value = true;
+                    scrollToBottom();
+
+                    try {
+                        const r = await fetch(`${API}/api/ask`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ question: q, session_id: sessionId.value })
+                        });
+                        const d = await r.json();
+                        // 替换loading消息
+                        const idx = messages.value.indexOf(loadingMsg);
+                        if (idx !== -1) {
+                            messages.value.splice(idx, 1, {
+                                role: 'bot',
+                                content: d.answer,
+                                matched_nodes: d.matched_nodes || [],
+                                entities: d.entities || []
+                            });
+                        }
+                        // 联动图谱: 高亮匹配节点 + 若只有1个实体则切换子图
+                        if (d.entities && d.entities.length === 1) {
+                            setTimeout(() => focusOnEntity(d.entities[0]), 300);
+                        } else if (d.matched_nodes && d.matched_nodes.length) {
+                            highlightNodes(d.matched_nodes);
+                        }
+                        // MathJax 重新渲染
+                        nextTick(() => {
+                            if (window.MathJax && window.MathJax.typesetPromise) {
+                                window.MathJax.typesetPromise().catch(e => console.log(e));
+                            }
+                        });
+                    } catch (e) {
+                        const idx = messages.value.indexOf(loadingMsg);
+                        if (idx !== -1) {
+                            messages.value.splice(idx, 1, {
+                                role: 'bot',
+                                content: '⚠️ 服务器连接失败，请确保后端已启动: python qa_system.py'
+                            });
+                        }
+                    } finally {
+                        isAsking.value = false;
+                        scrollToBottom();
+                    }
+                };
+
+                // ------------- 初始化 -------------
+                onMounted(async () => {
+                    await Promise.all([fetchStats(), fetchTypes()]);
+                    // 初始化 ECharts
+                    chartInstance = echarts.init(document.getElementById('graphChart'));
+
+                    // 点击节点
+                    chartInstance.on('click', (params) => {
+                        if (params.dataType === 'node') {
+                            selectedNode.value = params.data;
+                        }
+                    });
+
+                    // 双击节点 => 展开
+                    chartInstance.on('dblclick', (params) => {
+                        if (params.dataType === 'node') {
+                            focusOnEntity(params.data.name);
+                        }
+                    });
+
+                    window.addEventListener('resize', () => chartInstance && chartInstance.resize());
+
+                    await fetchFullGraph();
+                });
+
+                return {
+                    messages, currentQuestion, isAsking, chatContainer,
+                    stats, examples,
+                    graphChart, graphLoading, graphData,
+                    viewMode, centerEntity, subgraphDepth,
+                    disabledTypes, selectedNode,
+                    searchQuery, searchResults, searchFocus,
+                    activeSearchIndex, activeSearchOptionId,
+                    typeColor, formatBotText,
+                    sendQuestion, askQuestion, askAboutNode,
+                    onSearch, onSearchBlur, searchOptionId,
+                    moveSearchSelection, selectActiveSearchResult,
+                    closeSearchResults, selectSearchResult,
+                    toggleType, refreshGraph, resetToFullGraph,
+                    focusOnEntity, exportGraph
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+
+</html>
