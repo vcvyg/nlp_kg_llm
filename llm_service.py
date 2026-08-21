@@ -174,9 +174,6 @@ class AnthropicProvider(LLMProvider):
             if msg["role"] == "system":
                 system_msg = msg["content"]
             else:
-                if entities:
-                    return f"我暂时没有拿到和 {'、'.join(entities[:3])} 直接相关的图谱记录，可以换个问法继续追问。"
-                return "我暂时没有拿到足够的信息，可以换个问法继续追问。"
                 anthropic_messages.append({
                     "role": msg["role"],
                     "content": msg["content"]
@@ -395,48 +392,6 @@ class LLMService:
 
 只返回JSON，不要有其他内容。"""
 
-        system_prompt = f"""你是一个 NLP 知识图谱问答系统的意图理解模块。请分析用户问题，输出最合理的意图和实体。
-
-意图类型:
-- definition: 询问概念、模型、术语本身是什么
-- application: 询问应用、用途、适用任务
-- evolution: 询问来源、演进、基于什么发展而来
-- inventor: 询问提出者、作者、机构、团队
-- contains: 询问组成、结构、机制、模块
-- comparison: 比较两个或多个对象
-- related: 询问两个对象之间的关系
-- general: 其他开放式问题
-
-特别规则:
-1. 不要因为句子里出现某个实体，就直接判成 definition。
-2. 只有明确在问“什么是/介绍/解释/定义”或基本就是实体名本身时，才优先判定为 definition。
-3. 如果问题强调“区别/比较/关系/用途/应用/组成/谁提出”，这些意图优先级高于 definition。
-4. 如果给出了对话历史，要结合上下文理解“它/这个/前者/后者”等追问。
-
-请返回 JSON:
-{{
-  "intent": "意图类型",
-  "entities": ["实体1", "实体2"],
-  "cypher_hint": "建议的查询方向",
-  "reformulated_question": "更标准的问法"
-}}
-{entity_hint}
-
-只返回 JSON，不要输出额外说明。"""
-
-        system_prompt = """你是一个 NLP 领域的知识图谱问答助手。
-
-回答要求:
-1. 优先使用图谱查询结果中的事实，但不要生硬复述字段。
-2. 回答要自然、像人在解释，不要套模板，不要动不动列“1. 2. 3.”，除非用户在比较多个对象。
-3. 如果用户是在追问，要自然承接上下文，直接说“它”“这个模型”对应的对象，不要重新摆出机械定义。
-4. 对命中图谱的实体，尽量把图谱事实组织成顺畅说明。
-5. 对未命中图谱的实体，可以用你的通识知识补全，但不要显式说“图谱里没有收录”。
-6. 如果同时有多个实体，按实体分别说明差异或联系，结构清楚但语言自然。
-7. 控制篇幅，优先给出用户真正想知道的核心信息。
-8. 如果答案里自然提到图谱中的其他实体或模型，可以顺带点到这些关联对象。
-"""
-
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": f"请从以下文本中提取实体和关系:\n\n{text}"}
@@ -628,10 +583,31 @@ class LLMService:
         Returns:
             自然语言回答
         """
-        if not query_results:
+        packed_results = []
+        allowed_fields = {
+            "name",
+            "type",
+            "description",
+            "formula",
+            "characteristics",
+            "relation",
+            "related_name",
+            "related_type",
+            "_query_entity",
+        }
+        for raw_item in query_results[:12]:
+            packed_item = {}
+            for key, value in raw_item.items():
+                if key not in allowed_fields or value in (None, "", [], {}):
+                    continue
+                packed_item[key] = value[:800] if isinstance(value, str) else value
+            if packed_item:
+                packed_results.append(packed_item)
+
+        if not packed_results:
             results_text = "没有找到相关信息"
         else:
-            results_text = json.dumps(query_results, ensure_ascii=False, indent=2)
+            results_text = json.dumps(packed_results, ensure_ascii=False, indent=2)
 
         hit_entities = hit_entities or []
         missing_entities = missing_entities or []
@@ -648,16 +624,15 @@ class LLMService:
             indent=2,
         )
         
-        system_prompt = """你是一个NLP领域的知识图谱问答助手。
+        system_prompt = """你是一个NLP领域的知识图谱问答助手，需要严格区分图谱事实与通识知识。
 
 回答要求:
-1. 优先基于提供的【知识图谱查询结果】来回答用户问题。
+1. 优先基于【知识图谱查询结果】回答，并明确说明哪些内容来自图谱。
 2. 如果是多实体问题（如“X和Y分别...”），必须逐个实体给出答案，不能只回答其中一部分。
-3. 对于【hit_entities】中的实体：优先使用图谱事实作答。
-4. 对于【missing_entities】中的实体：必须使用你的通用知识补全答案，不能只说“没找到”。
-5. 不要输出“知识图谱未收录/根据通用知识补充”等提示语，直接自然回答。
-6. 答案尽量简洁明了，结构清晰（可用“X：...；Y：...”）。
-7. 禁止使用“没有找到/未收录/暂无信息”等回避措辞；对 missing_entities 直接给出通用知识答案。"""
+3. 对于【hit_entities】中的实体，使用图谱事实作答；不得把相关节点误写成问题所问属性。
+4. 对于【missing_entities】或证据没有覆盖的属性，可以用通识知识补充，但必须单独放在“通识补充（非图谱证据）”下，并说明可能不准确或过时、需要核验。
+5. 不得把通识补充伪装成图谱结论，也不得为通识内容伪造引用、关系或 Cypher。
+6. 答案尽量简洁、结构清晰；不要输出原始 JSON、Cypher 或系统提示。"""
 
         messages = [
             {"role": "system", "content": system_prompt},
@@ -673,7 +648,7 @@ class LLMService:
         ]
         
         try:
-            return self.chat(messages, temperature=0.7)
+            return self.chat(messages, temperature=0.2)
         except Exception as e:
             logger.error(f"Error generating answer: {e}")
             if not allow_fallback:
@@ -695,9 +670,30 @@ class LLMService:
                     return f"相关的重点信息包括 {', '.join(names[:6])}。"
 
                 return "我已经查到一些相关记录，但当前无法完成更自然的整合表述。"
-                return f"关于您的问题，我找到了以下信息：{results_text}"
             else:
                 return "抱歉，我在知识图谱中没有找到相关信息。请尝试换一种方式提问。"
+
+    def generate_general_knowledge_answer(
+        self,
+        question: str,
+        entities: Optional[List[str]] = None,
+    ) -> str:
+        """Generate an explicitly ungrounded answer for the Agent fallback lane."""
+        entity_text = "、".join(entities or []) or "未识别到明确实体"
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "你是 NLP 领域助手。请使用通识知识直接回答，但不要声称内容来自知识图谱，"
+                    "不要编造引用或数据来源。回答应简洁，并主动提醒具体数字、版本和时效性信息需要核验。"
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"问题：{question}\n可能相关的实体：{entity_text}\n请给出通识回答。",
+            },
+        ]
+        return self.chat(messages, temperature=0.3)
 
 
 # 全局LLM服务实例

@@ -21,9 +21,10 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from neo4j import GraphDatabase
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from config import ENTITY_COLORS, GRAPH_VIZ_CONFIG, NEO4J_PASSWORD, NEO4J_URI, NEO4J_USER
+from graphmind_runtime import GraphMindRuntime
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -86,6 +87,13 @@ class AnswerResponse(BaseModel):
     graph_hit: Optional[bool] = None
     query_stage: Optional[str] = None
     matched_nodes: Optional[List[str]] = None
+    status: str = "grounded"
+    stop_reason: Optional[str] = None
+    evidence_score: float = 0.0
+    knowledge_notice: Optional[str] = None
+    citations: List[Dict[str, Any]] = Field(default_factory=list)
+    tool_trace: List[Dict[str, Any]] = Field(default_factory=list)
+    evidence_graph: Dict[str, Any] = Field(default_factory=lambda: {"nodes": [], "links": []})
 
 
 class KBQAEngine:
@@ -106,11 +114,13 @@ class KBQAEngine:
 
         self._entity_cache: Optional[List[str]] = None
         self._entity_alias_map: Optional[Dict[str, str]] = None
+        self._entity_profile_cache: Optional[List[Dict[str, Any]]] = None
 
         self._session_store: Dict[str, Dict[str, Any]] = {}
         self._session_lock = Lock()
         self._session_ttl_seconds = 60 * 60
         self._session_history_limit = 8
+        self.agent_runtime = GraphMindRuntime(self)
 
     def _clean_filter_values(
         self,
@@ -338,6 +348,64 @@ class KBQAEngine:
             payload["center"] = center_real_name
             return payload
 
+    def find_relation_path(
+        self,
+        source_name: str,
+        target_name: str,
+        max_hops: int = 4,
+    ) -> Dict[str, Any]:
+        """Return one bounded, explainable path between two named entities."""
+        hops = max(1, min(int(max_hops), 4))
+        with self.driver.session() as session:
+            record = session.run(
+                f"""
+                MATCH (source), (target)
+                WHERE toLower(source.name) = toLower($source)
+                  AND toLower(target.name) = toLower($target)
+                MATCH path = shortestPath((source)-[*1..{hops}]-(target))
+                RETURN path
+                LIMIT 1
+                """,
+                source=source_name,
+                target=target_name,
+            ).single()
+        if not record or not record.get("path"):
+            return {
+                "nodes": [],
+                "links": [],
+                "categories": [],
+                "total_nodes": 0,
+                "total_links": 0,
+            }
+
+        path = record["path"]
+        nodes_map: Dict[str, Dict[str, Any]] = {}
+        for node in path.nodes:
+            name = node.get("name")
+            if not name:
+                continue
+            labels = list(getattr(node, "labels", []))
+            nodes_map[name] = {
+                "id": name,
+                "name": name,
+                "category": labels[0] if labels else node.get("type") or "Concept",
+                "description": node.get("description") or "",
+            }
+
+        links_raw = []
+        for relation in path.relationships:
+            source = relation.start_node.get("name")
+            target = relation.end_node.get("name")
+            if source in nodes_map and target in nodes_map:
+                links_raw.append(
+                    {
+                        "source": source,
+                        "target": target,
+                        "relation": relation.type,
+                    }
+                )
+        return self._build_graph_payload(nodes_map, links_raw)
+
     def get_all_types(self) -> Dict[str, Any]:
         with self.driver.session() as session:
             labels = [record["label"] for record in session.run("CALL db.labels()")]
@@ -376,7 +444,9 @@ class KBQAEngine:
                 """
                 MATCH (n)
                 WHERE toLower(n.name) CONTAINS toLower($q)
-                RETURN n.name AS name, labels(n)[0] AS type, n.description AS description
+                RETURN n.name AS name, labels(n)[0] AS type,
+                       n.description AS description, n.aliases AS aliases,
+                       n.characteristics AS characteristics, n.formula AS formula
                 LIMIT $limit
                 """,
                 q=query,
@@ -387,6 +457,9 @@ class KBQAEngine:
                     "name": record["name"],
                     "type": record["type"] or "Concept",
                     "description": self._clean_text_value(record["description"] or ""),
+                    "aliases": record.get("aliases") or "",
+                    "characteristics": self._clean_text_value(record.get("characteristics") or ""),
+                    "formula": self._clean_text_value(record.get("formula") or ""),
                     "color": ENTITY_COLORS.get(record["type"] or "Concept", "#999"),
                 }
                 for record in records
@@ -406,6 +479,7 @@ class KBQAEngine:
     def refresh_entity_cache(self) -> List[str]:
         self._entity_cache = None
         self._entity_alias_map = None
+        self._entity_profile_cache = None
         return self.get_all_entities()
 
     def _get_entity_alias_map(self) -> Dict[str, str]:
@@ -428,6 +502,56 @@ class KBQAEngine:
                 logger.warning(f"Failed to load entity alias map: {exc}")
             self._entity_alias_map = alias_map
         return self._entity_alias_map
+
+    def _get_entity_profiles(self) -> List[Dict[str, Any]]:
+        if self._entity_profile_cache is None:
+            profiles: List[Dict[str, Any]] = []
+            try:
+                with self.driver.session() as session:
+                    records = session.run(
+                        """
+                        MATCH (n)
+                        RETURN n.name AS name,
+                               labels(n)[0] AS type,
+                               n.description AS description,
+                               n.aliases AS aliases,
+                               n.characteristics AS characteristics,
+                               n.formula AS formula
+                        LIMIT 1500
+                        """
+                    )
+                    for record in records:
+                        name = record["name"]
+                        if not name:
+                            continue
+                        text = " ".join(
+                            str(part or "")
+                            for part in [
+                                name,
+                                record["type"],
+                                record["aliases"],
+                                record["description"],
+                                record["characteristics"],
+                                record["formula"],
+                            ]
+                        )
+                        profiles.append(
+                            {
+                                "name": name,
+                                "type": record["type"] or "Concept",
+                                "aliases": record["aliases"] or "",
+                                "description": self._clean_text_value(record["description"] or ""),
+                                "characteristics": self._clean_text_value(
+                                    record["characteristics"] or ""
+                                ),
+                                "formula": self._clean_text_value(record["formula"] or ""),
+                                "vector": self._vectorize_text(text),
+                            }
+                        )
+            except Exception as exc:
+                logger.warning(f"Failed to load entity profiles: {exc}")
+            self._entity_profile_cache = profiles
+        return self._entity_profile_cache
 
     # ==================== Session ====================
 
@@ -560,8 +684,26 @@ class KBQAEngine:
         if len(entities) != 1:
             return False
         question_clean = re.sub(r"[^\w\u4e00-\u9fff]+", "", question or "")
-        entity_clean = re.sub(r"[^\w\u4e00-\u9fff]+", "", entities[0])
-        return bool(question_clean) and question_clean.lower() == entity_clean.lower()
+        if not question_clean:
+            return False
+
+        candidates = [entities[0]]
+        alias_map = self._get_entity_alias_map()
+        canonical = self._canonicalize_entity(entities[0])
+        for alias, mapped_name in alias_map.items():
+            if self._canonicalize_entity(mapped_name) == canonical:
+                candidates.append(alias)
+
+        normalized_question = question_clean.lower()
+        for candidate in candidates:
+            candidate_clean = re.sub(r"[^\w\u4e00-\u9fff]+", "", candidate or "").lower()
+            if candidate_clean and normalized_question == candidate_clean:
+                return True
+            if candidate_clean and candidate_clean in normalized_question:
+                residual = normalized_question.replace(candidate_clean, "")
+                if residual in {"\u6a21\u578b", "\u673a\u5236", "\u7b97\u6cd5", "\u65b9\u6cd5", "\u6280\u672f", "model"}:
+                    return True
+        return False
 
     def _escape_cypher_string(self, text: str) -> str:
         return (text or "").replace("\\", "\\\\").replace("'", "\\'")
@@ -657,24 +799,35 @@ class KBQAEngine:
     def _tokenize_for_intent(self, text: str) -> List[str]:
         if not text:
             return []
-        tokens = re.findall(r"[A-Za-z0-9\-\+_]+|[\u4e00-\u9fff]{1,}", text.lower())
-        merged = []
-        i = 0
-        while i < len(tokens):
-            token = tokens[i]
-            if re.fullmatch(r"[\u4e00-\u9fff]", token):
-                if i + 1 < len(tokens) and re.fullmatch(r"[\u4e00-\u9fff]", tokens[i + 1]):
-                    merged.append(token + tokens[i + 1])
-                merged.append(token)
+        raw_tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9\-\+_\.]*|[\u4e00-\u9fff]+", text.lower())
+        tokens: List[str] = []
+        cjk_stop_chars = set("\u7684\u4e86\u5417\u5462\u554a\u5427")
+        for token in raw_tokens:
+            if re.fullmatch(r"[\u4e00-\u9fff]+", token):
+                if len(token) == 1:
+                    if token not in cjk_stop_chars:
+                        tokens.append(token)
+                    continue
+                tokens.append(token)
+                for n in (2, 3):
+                    if len(token) >= n:
+                        tokens.extend(token[i : i + n] for i in range(len(token) - n + 1))
             else:
-                merged.append(token)
-            i += 1
-        return merged
+                tokens.append(token)
+                for piece in re.split(r"[\-\+_\.]+", token):
+                    if piece and piece != token:
+                        tokens.append(piece)
+        return tokens
 
     def _vectorize_text(self, text: str) -> Dict[str, float]:
         vector: Dict[str, float] = {}
         for token in self._tokenize_for_intent(text):
-            vector[token] = vector.get(token, 0.0) + 1.0
+            weight = 1.0
+            if re.fullmatch(r"[\u4e00-\u9fff]{2,3}", token):
+                weight = 1.4
+            elif re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9\-\+_\.]*", token):
+                weight = 1.2
+            vector[token] = vector.get(token, 0.0) + weight
         return vector
 
     def _cosine_similarity(self, v1: Dict[str, float], v2: Dict[str, float]) -> float:
@@ -687,10 +840,108 @@ class KBQAEngine:
             return 0.0
         return dot / (norm1 * norm2)
 
+    def _question_without_entities(self, question: str, entities: List[str]) -> str:
+        text = (question or "").lower()
+        if not text or not entities:
+            return text
+
+        alias_map = self._get_entity_alias_map()
+        aliases: List[str] = []
+        entity_names = {self._canonicalize_entity(entity) for entity in entities}
+        for alias, mapped_name in alias_map.items():
+            if self._canonicalize_entity(mapped_name) in entity_names:
+                aliases.append(alias)
+        aliases.extend(entity.lower() for entity in entities)
+
+        for alias in sorted(set(aliases), key=len, reverse=True):
+            if alias:
+                text = text.replace(alias, " ")
+        text = re.sub(r"\s+", " ", text)
+        return text.strip()
+
+    def _semantic_entity_candidates(self, question: str, limit: int = 2, min_score: float = 0.34) -> List[str]:
+        query_vec = self._vectorize_text(question)
+        if not query_vec:
+            return []
+
+        generic_names = {
+            "\u6a21\u578b",
+            "\u7b97\u6cd5",
+            "\u65b9\u6cd5",
+            "\u4efb\u52a1",
+            "\u7cfb\u7edf",
+            "\u6280\u672f",
+            "model",
+            "algorithm",
+        }
+        question_lower = (question or "").lower()
+        normalized_question = self._normalize_question(question)
+        asks_for_model_for_task = any(
+            token in normalized_question
+            for token in ["\u7528\u4ec0\u4e48\u6a21\u578b", "\u7528\u54ea\u4e9b\u6a21\u578b", "\u4ec0\u4e48\u6a21\u578b", "\u9002\u5408\u4ec0\u4e48\u6a21\u578b"]
+        )
+        scored: List[Tuple[float, str]] = []
+        for profile in self._get_entity_profiles():
+            name = profile["name"]
+            if name.lower() in generic_names:
+                continue
+            score = self._cosine_similarity(query_vec, profile.get("vector", {}))
+            name_lower = name.lower()
+            aliases = [item.strip().lower() for item in (profile.get("aliases") or "").split(",") if item.strip()]
+            if name_lower and name_lower in question_lower:
+                score += 0.35
+            elif any(alias and alias in question_lower for alias in aliases):
+                score += 0.3
+            elif re.fullmatch(r"[\u4e00-\u9fff]+", name) and len(name) >= 3:
+                chunks = [name[i : i + 2] for i in range(len(name) - 1)]
+                if any(chunk in question for chunk in chunks):
+                    score += 0.22
+            if asks_for_model_for_task and profile.get("type") == "Task":
+                score += 0.16
+            if asks_for_model_for_task and "\u6a21\u578b" in name and name.lower() not in question_lower:
+                score -= 0.14
+            if score >= min_score:
+                scored.append((score, name))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return self._merge_entities([name for _, name in scored[:limit]])
+
+    def semantic_search(
+        self,
+        question: str,
+        limit: int = 6,
+        min_score: float = 0.18,
+    ) -> List[Dict[str, Any]]:
+        """Return scored node profiles for the Agent semantic_search tool."""
+        query_vector = self._vectorize_text(question)
+        if not query_vector:
+            return []
+        question_lower = (question or "").lower()
+        scored: List[Tuple[float, Dict[str, Any]]] = []
+        for profile in self._get_entity_profiles():
+            score = self._cosine_similarity(query_vector, profile.get("vector", {}))
+            name_lower = str(profile.get("name") or "").lower()
+            aliases = [
+                item.strip().lower()
+                for item in str(profile.get("aliases") or "").split(",")
+                if item.strip()
+            ]
+            if name_lower and name_lower in question_lower:
+                score += 0.35
+            elif any(alias in question_lower for alias in aliases):
+                score += 0.3
+            if score >= min_score:
+                scored.append((min(1.0, score), profile))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [dict(profile, score=round(score, 4)) for score, profile in scored[:limit]]
+
     def _intent_prototypes(self) -> Dict[str, List[str]]:
         return {
             "definition": [
                 "\u4ec0\u4e48\u662f Transformer",
+                "OpenAI \u662f\u4ec0\u4e48",
+                "Attention \u673a\u5236\u662f\u4ec0\u4e48",
+                "\u4ec0\u4e48\u662f\u673a\u5668\u7ffb\u8bd1",
                 "\u4ecb\u7ecd\u4e00\u4e0b BERT",
                 "Alec Radford \u662f\u4ec0\u4e48\u4eba\u7269",
                 "\u89e3\u91ca\u4e00\u4e0b\u6ce8\u610f\u529b\u673a\u5236",
@@ -701,6 +952,9 @@ class KBQAEngine:
                 "BERT \u53ef\u4ee5\u505a\u4ec0\u4e48\u4efb\u52a1",
                 "LSTM \u9002\u7528\u4e8e\u54ea\u4e9b\u573a\u666f",
                 "GPT \u80fd\u7528\u6765\u505a\u4ec0\u4e48",
+                "\u673a\u5668\u7ffb\u8bd1\u7528\u4ec0\u4e48\u6a21\u578b",
+                "\u505a\u6587\u672c\u5206\u7c7b\u7528\u54ea\u4e9b\u6a21\u578b",
+                "\u95ee\u7b54\u7cfb\u7edf\u9002\u5408\u4ec0\u4e48\u6280\u672f",
             ],
             "evolution": [
                 "BERT \u57fa\u4e8e\u4ec0\u4e48\u53d1\u5c55\u800c\u6765",
@@ -710,9 +964,11 @@ class KBQAEngine:
             ],
             "inventor": [
                 "GPT \u662f\u8c01\u5f00\u53d1\u7684",
+                "OpenAI \u5f00\u53d1\u4e86\u4ec0\u4e48",
                 "BERT \u662f\u8c01\u63d0\u51fa\u7684",
                 "Transformer \u662f\u54ea\u4e2a\u56e2\u961f\u505a\u7684",
                 "\u8c01\u53d1\u660e\u4e86 LSTM",
+                "\u8fd9\u4e2a\u6a21\u578b\u7684\u4f5c\u8005\u662f\u8c01",
             ],
             "contains": [
                 "Transformer \u7531\u54ea\u4e9b\u90e8\u5206\u7ec4\u6210",
@@ -734,6 +990,18 @@ class KBQAEngine:
                 "\u6ce8\u610f\u529b\u673a\u5236\u548c Transformer \u7684\u5173\u7cfb",
                 "\u5b83\u4eec\u4e4b\u95f4\u6709\u5173\u8054\u5417",
             ],
+            "formula": [
+                "Attention \u516c\u5f0f\u662f\u4ec0\u4e48",
+                "Transformer \u7684\u8ba1\u7b97\u516c\u5f0f",
+                "\u8fd9\u4e2a\u7b97\u6cd5\u600e\u4e48\u8ba1\u7b97",
+                "\u6570\u5b66\u8868\u8fbe\u5f0f\u662f\u4ec0\u4e48",
+            ],
+            "characteristic": [
+                "BERT \u6709\u4ec0\u4e48\u7279\u70b9",
+                "Transformer \u7684\u4f18\u7f3a\u70b9",
+                "\u8fd9\u4e2a\u6a21\u578b\u7684\u6838\u5fc3\u7279\u6027",
+                "GPT \u7684\u4f18\u52bf\u548c\u5c40\u9650",
+            ],
             "general": [
                 "NLP \u9886\u57df\u6709\u54ea\u4e9b\u91cd\u8981\u91cc\u7a0b\u7891",
                 "\u81ea\u7136\u8bed\u8a00\u5904\u7406\u7684\u53d1\u5c55\u8d8b\u52bf",
@@ -741,13 +1009,19 @@ class KBQAEngine:
             ],
         }
 
-    def _intent_similarity_scores(self, question: str) -> Dict[str, float]:
-        question_vec = self._vectorize_text(question)
+    def _intent_similarity_scores(self, question: str, entities: Optional[List[str]] = None) -> Dict[str, float]:
+        candidate_texts = [question]
+        stripped = self._question_without_entities(question, entities or [])
+        if stripped and stripped != (question or "").lower():
+            candidate_texts.append(stripped)
+        question_vectors = [self._vectorize_text(text) for text in candidate_texts if text]
         scores: Dict[str, float] = {}
         for intent, examples in self._intent_prototypes().items():
             best = 0.0
             for example in examples:
-                best = max(best, self._cosine_similarity(question_vec, self._vectorize_text(example)))
+                example_vec = self._vectorize_text(example)
+                for question_vec in question_vectors:
+                    best = max(best, self._cosine_similarity(question_vec, example_vec))
             scores[intent] = best
         return scores
 
@@ -767,15 +1041,42 @@ class KBQAEngine:
                 scores[intent] = score
                 reasons[intent] = reason
 
-        semantic_scores = self._intent_similarity_scores(question)
+        semantic_scores = self._intent_similarity_scores(question, entities)
 
         keyword_groups = {
-            "application": ["\u5e94\u7528", "\u7528\u4e8e", "\u7528\u6765", "\u573a\u666f", "\u4efb\u52a1", "\u4f5c\u7528", "\u80fd\u505a\u4ec0\u4e48", "\u53ef\u4ee5\u505a\u4ec0\u4e48"],
+            "application": [
+                "\u5e94\u7528",
+                "\u7528\u4e8e",
+                "\u7528\u6765",
+                "\u573a\u666f",
+                "\u4efb\u52a1",
+                "\u4f5c\u7528",
+                "\u80fd\u505a\u4ec0\u4e48",
+                "\u53ef\u4ee5\u505a\u4ec0\u4e48",
+                "\u7528\u4ec0\u4e48\u6a21\u578b",
+                "\u7528\u54ea\u4e9b\u6a21\u578b",
+                "\u9002\u5408\u4ec0\u4e48\u6a21\u578b",
+            ],
             "evolution": ["\u57fa\u4e8e", "\u6f14\u5316", "\u6f14\u8fdb", "\u53d1\u5c55\u800c\u6765", "\u6765\u6e90", "\u6e90\u4e8e", "\u524d\u8eab", "\u7ee7\u627f"],
-            "inventor": ["\u8c01\u5f00\u53d1", "\u8c01\u63d0\u51fa", "\u8c01\u53d1\u660e", "\u8c01\u505a\u7684", "\u54ea\u4e2a\u56e2\u961f", "\u54ea\u4e2a\u516c\u53f8", "\u54ea\u4e2a\u673a\u6784", "\u4f5c\u8005", "\u63d0\u51fa\u8005"],
-            "contains": ["\u7ec4\u6210", "\u5305\u542b", "\u5305\u62ec", "\u6a21\u5757", "\u7ed3\u6784", "\u67b6\u6784", "\u6846\u67b6", "\u673a\u5236", "\u90e8\u5206", "\u57fa\u672c\u67b6\u6784", "\u6838\u5fc3\u67b6\u6784", "\u7531\u4ec0\u4e48\u6784\u6210", "\u7528\u4e86\u54ea\u4e9b"],
+            "inventor": [
+                "\u8c01\u5f00\u53d1",
+                "\u8c01\u63d0\u51fa",
+                "\u8c01\u53d1\u660e",
+                "\u8c01\u505a\u7684",
+                "\u54ea\u4e2a\u56e2\u961f",
+                "\u54ea\u4e2a\u516c\u53f8",
+                "\u54ea\u4e2a\u673a\u6784",
+                "\u4f5c\u8005",
+                "\u63d0\u51fa\u8005",
+                "\u5f00\u53d1\u8005",
+                "\u53d1\u660e\u8005",
+                "\u7814\u53d1\u65b9",
+            ],
+            "contains": ["\u7ec4\u6210", "\u5305\u542b", "\u5305\u62ec", "\u6a21\u5757", "\u7ed3\u6784", "\u67b6\u6784", "\u6846\u67b6", "\u90e8\u5206", "\u57fa\u672c\u67b6\u6784", "\u6838\u5fc3\u67b6\u6784", "\u7531\u4ec0\u4e48\u6784\u6210", "\u7528\u4e86\u54ea\u4e9b"],
             "comparison": ["\u533a\u522b", "\u4e0d\u540c", "\u6bd4\u8f83", "\u5bf9\u6bd4", "\u54ea\u4e2a\u66f4\u597d", "\u4f18\u7f3a\u70b9", "\u5dee\u5f02"],
             "related": ["\u5173\u7cfb", "\u8054\u7cfb", "\u5173\u8054", "\u76f8\u5173", "\u4e4b\u95f4"],
+            "formula": ["\u516c\u5f0f", "\u8ba1\u7b97", "\u8868\u8fbe\u5f0f", "\u6570\u5b66\u5f62\u5f0f"],
+            "characteristic": ["\u7279\u70b9", "\u7279\u6027", "\u4f18\u7f3a\u70b9", "\u4f18\u52bf", "\u5c40\u9650", "\u7f3a\u70b9"],
         }
         keyword_base = {
             "application": 0.91,
@@ -784,6 +1085,8 @@ class KBQAEngine:
             "contains": 0.88,
             "comparison": 0.93 if len(entities) >= 2 else 0.72,
             "related": 0.85 if len(entities) >= 2 else 0.62,
+            "formula": 0.92,
+            "characteristic": 0.9,
         }
 
         for intent, keywords in keyword_groups.items():
@@ -813,12 +1116,12 @@ class KBQAEngine:
         if explicit_definition:
             push("definition", 0.76, "explicit_definition")
         elif self._is_entity_only_question(question, entities):
-            push("definition", 0.36, "entity_only")
+            push("definition", 0.78, "entity_only")
 
         for intent, sim in semantic_scores.items():
             if sim < 0.18:
                 continue
-            semantic_score = min(0.78, 0.18 + sim * 0.58)
+            semantic_score = min(0.82, 0.18 + sim * 0.62)
             if intent == "definition" and not explicit_definition and not self._is_entity_only_question(question, entities):
                 semantic_score = min(semantic_score, 0.4)
             if intent in {"comparison", "related"} and len(entities) >= 2:
@@ -859,6 +1162,8 @@ class KBQAEngine:
             "evolution": "evolved_from",
             "inventor": "invented_by",
             "contains": "contains",
+            "formula": "formula",
+            "characteristic": "characteristic",
             "comparison": "comparison",
             "related": "related",
             "general": "general",
@@ -923,8 +1228,16 @@ class KBQAEngine:
             "general": definition_query,
             "comparison": definition_query,
             "application": (
-                f"MATCH (n)-[r:APPLIED_TO]->(m) WHERE toLower(n.name) = toLower('{safe}') "
-                "RETURN m.name AS name, m.description AS description, type(r) AS relation LIMIT 10"
+                f"MATCH (n) WHERE toLower(n.name) = toLower('{safe}') "
+                "OPTIONAL MATCH (n)-[outRel:APPLIED_TO]->(outNode) "
+                "OPTIONAL MATCH (inNode)-[inRel:APPLIED_TO]->(n) "
+                "WITH n, "
+                "[item IN collect({name: outNode.name, description: outNode.description, type: CASE WHEN outNode IS NULL THEN null ELSE labels(outNode)[0] END, relation: type(outRel)}) WHERE item.name IS NOT NULL] AS outgoing, "
+                "[item IN collect({name: inNode.name, description: inNode.description, type: CASE WHEN inNode IS NULL THEN null ELSE labels(inNode)[0] END, relation: type(inRel)}) WHERE item.name IS NOT NULL] AS incoming "
+                "WITH n, CASE WHEN labels(n)[0] = 'Task' THEN incoming ELSE outgoing END AS rows "
+                "UNWIND rows AS row "
+                "RETURN row.name AS name, row.description AS description, row.type AS type, "
+                "labels(n)[0] AS subject_type, row.relation AS relation LIMIT 10"
             ),
             "evolution": (
                 f"MATCH (n)-[r:EVOLVED_FROM|BASED_ON]->(m) WHERE toLower(n.name) = toLower('{safe}') "
@@ -942,6 +1255,8 @@ class KBQAEngine:
                 f"MATCH (n)-[r]-(m) WHERE toLower(n.name) = toLower('{safe}') "
                 "RETURN m.name AS name, type(r) AS relation, m.description AS description LIMIT 10"
             ),
+            "formula": definition_query,
+            "characteristic": definition_query,
         }
         return cypher_map.get(intent, definition_query)
 
@@ -1260,7 +1575,7 @@ class KBQAEngine:
             return intent in {"general", "contains", "application", "evolution", "inventor", "related"}
 
         # If we only fell back to a loose entity lookup, the graph did not answer the asked relation.
-        if intent in {"contains", "application", "evolution", "inventor", "related"}:
+        if intent in {"contains", "application", "evolution", "inventor", "related", "formula", "characteristic"}:
             if any(item.get("stage") != "template_cypher" for item in statuses):
                 return True
 
@@ -1273,7 +1588,115 @@ class KBQAEngine:
             if len(core_components) < 2 and len(all_components) < 4:
                 return True
 
+        if intent == "formula":
+            return not any((record.get("formula") or "").strip() for record in results)
+        if intent == "characteristic":
+            return not any((record.get("characteristics") or "").strip() for record in results)
+
         return intent == "general" and not any(item.get("graph_hit") for item in statuses)
+
+    def _build_llm_answer_context(
+        self,
+        question: str,
+        intent: str,
+        entities: List[str],
+        results: List[Dict[str, Any]],
+        entity_status: Optional[List[Dict[str, Any]]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Keep LLM fallback focused when the graph has the entity but misses the asked relation."""
+        if intent not in {"formula", "contains", "characteristic"}:
+            return results
+
+        focused: List[Dict[str, Any]] = []
+        for entity in entities:
+            entity_records = self._records_for_entity(results, entity) or results
+            subject = self._select_subject_record(entity, entity_records)
+            if not subject:
+                continue
+            focused.append(
+                {
+                    "name": subject.get("name") or entity,
+                    "type": subject.get("type") or subject.get("subject_type") or "",
+                    "description": subject.get("description") or "",
+                    "formula": subject.get("formula") or "",
+                    "characteristics": subject.get("characteristics") or "",
+                    "_note": (
+                        "The graph found this entity, but the exact property/relation asked by the user "
+                        "is missing or insufficient. Do not infer or fill in that missing property."
+                    ),
+                }
+            )
+
+        return focused or results[:3]
+
+    def _llm_answer_looks_broken(self, answer: str, question: str = "", intent: str = "") -> bool:
+        text = (answer or "").strip()
+        if not text:
+            return True
+        if "\ufffd" in text:
+            return True
+        if len(text) > 1600:
+            return True
+        if text.count('"') > 18 or text.count("\\") > 8:
+            return True
+        if re.search(r"(.{1,8})\1{8,}", text):
+            return True
+        if any(fragment in text for fragment in ["\u7531\u7531", "\u56e2\u961f\u961f", "\u90e8\u5206\u90e8\u5206", "\u5e38\u89c1\u7684\u7684", "\u7ec4\u7ec7\uff0c\uff0c"]):
+            return True
+        if len(re.findall(r"[A-Za-z]\s*[A-Za-z]?\u7531", text)) > 8:
+            return True
+        if intent == "formula" or "\u516c\u5f0f" in (question or ""):
+            has_formula_signal = any(
+                marker in text
+                for marker in ["=", "\\(", "\\[", "softmax", "P(", "\u635f\u5931", "\u76ee\u6807\u51fd\u6570", "\u6ca1\u6709\u5355\u4e00", "\u6ca1\u6709\u56fa\u5b9a"]
+            )
+            if not has_formula_signal:
+                return True
+        return False
+
+    def _general_knowledge_fallback_answer(self, question: str, entities: List[str], intent: str) -> Optional[str]:
+        if not entities:
+            return None
+        target = entities[0]
+        canonical = self._canonicalize_entity(target).lower()
+
+        if intent == "formula":
+            if canonical in {"\u6ce8\u610f\u529b\u673a\u5236", "attention", "attention mechanism"}:
+                return (
+                    "\u6ce8\u610f\u529b\u673a\u5236\u5e38\u7528\u7684\u7f29\u653e\u70b9\u79ef\u6ce8\u610f\u529b\u516c\u5f0f\u662f "
+                    "\\(Attention(Q,K,V)=softmax(QK^T/\\sqrt{d_k})V\\)\u3002"
+                    "\u5176\u4e2d Q\u3001K\u3001V \u5206\u522b\u662f\u67e5\u8be2\u3001\u952e\u548c\u503c\u5411\u91cf\uff0c"
+                    "\\(d_k\\) \u7528\u4e8e\u7f29\u653e\u70b9\u79ef\u5206\u6570\u3002"
+                )
+            if canonical == "gpt":
+                return (
+                    "GPT \u6ca1\u6709\u5355\u4e00\u56fa\u5b9a\u516c\u5f0f\uff0c\u5b83\u662f decoder-only Transformer \u67b6\u6784\u3002"
+                    "\u66f4\u5e38\u89c1\u7684\u8868\u8fbe\u662f\u81ea\u56de\u5f52\u8bed\u8a00\u5efa\u6a21\u76ee\u6807\uff1a"
+                    "\\(L=-\\sum_t \\log P(x_t|x_{<t})\\)\uff0c\u5e76\u5728\u6bcf\u5c42\u4f7f\u7528\u56e0\u679c\u81ea\u6ce8\u610f\u529b\u548c\u524d\u9988\u7f51\u7edc\u3002"
+                )
+            if canonical == "bert":
+                return (
+                    "BERT \u6ca1\u6709\u5355\u4e00\u56fa\u5b9a\u516c\u5f0f\uff0c\u5b83\u662f\u57fa\u4e8e Transformer Encoder \u7684\u9884\u8bad\u7ec3\u67b6\u6784\u3002"
+                    "\u5e38\u89c1\u8bad\u7ec3\u76ee\u6807\u662f\u63a9\u7801\u8bed\u8a00\u6a21\u578b\uff08MLM\uff09\u635f\u5931\uff0c"
+                    "\u53ef\u6982\u62ec\u4e3a \\(L_{MLM}=-\\sum_{i\\in M}\\log P(x_i|x_{\\setminus M})\\)\u3002"
+                )
+            if canonical == "lstm":
+                return (
+                    "LSTM \u7684\u5178\u578b\u516c\u5f0f\u5305\u62ec\u9057\u5fd8\u95e8 \\(f_t=\\sigma(W_f[h_{t-1},x_t]+b_f)\\)\u3001"
+                    "\u8f93\u5165\u95e8 \\(i_t=\\sigma(W_i[h_{t-1},x_t]+b_i)\\)\u3001"
+                    "\u5019\u9009\u72b6\u6001 \\(\\tilde{C}_t=tanh(W_C[h_{t-1},x_t]+b_C)\\)\u3001"
+                    "\u72b6\u6001\u66f4\u65b0 \\(C_t=f_t*C_{t-1}+i_t*\\tilde{C}_t\\)\u3002"
+                )
+            return f"{target} \u901a\u5e38\u4e0d\u662f\u7528\u5355\u4e00\u516c\u5f0f\u5b8c\u6574\u8868\u793a\uff0c\u66f4\u5e38\u89c1\u7684\u662f\u7528\u8bad\u7ec3\u76ee\u6807\u3001\u635f\u5931\u51fd\u6570\u548c\u6838\u5fc3\u8ba1\u7b97\u6a21\u5757\u6765\u63cf\u8ff0\u3002"
+
+        if intent == "contains":
+            if canonical == "gpt":
+                return "GPT \u7684\u67b6\u6784\u901a\u5e38\u662f decoder-only Transformer\uff0c\u4e3b\u8981\u5305\u62ec token/position embedding\u3001\u56e0\u679c\u81ea\u6ce8\u610f\u529b\u5c42\u3001\u524d\u9988\u7f51\u7edc\u3001\u6b8b\u5dee\u8fde\u63a5\u3001LayerNorm \u548c\u8bed\u8a00\u6a21\u578b\u8f93\u51fa\u5934\u3002"
+            if canonical == "bert":
+                return "BERT \u7684\u67b6\u6784\u662f Transformer Encoder \u5806\u53e0\uff0c\u4e3b\u8981\u5305\u62ec token embedding\u3001segment embedding\u3001position embedding\u3001\u591a\u5934\u81ea\u6ce8\u610f\u529b\u3001\u524d\u9988\u7f51\u7edc\u3001LayerNorm \u548c\u7528\u4e8e\u9884\u8bad\u7ec3\u4efb\u52a1\u7684\u8f93\u51fa\u5c42\u3002"
+            if canonical == "openai":
+                return "OpenAI \u662f\u7814\u7a76\u673a\u6784\uff0c\u4e0d\u662f\u6a21\u578b\u6216\u7b97\u6cd5\uff0c\u56e0\u6b64\u4e0d\u9002\u5408\u6309\u201c\u6a21\u5757\u67b6\u6784\u201d\u62c6\u5206\u3002\u5982\u679c\u6309\u7ec4\u7ec7\u529f\u80fd\u7406\u89e3\uff0c\u5b83\u901a\u5e38\u53ef\u5206\u4e3a\u57fa\u7840\u7814\u7a76\u3001\u6a21\u578b\u8bad\u7ec3\u3001\u5b89\u5168\u5bf9\u9f50\u3001\u5de5\u7a0b\u5e73\u53f0\u548c\u4ea7\u54c1\u843d\u5730\u7b49\u90e8\u5206\u3002"
+        return None
 
     def _llm_unavailable_answer(
         self,
@@ -1396,6 +1819,11 @@ class KBQAEngine:
         subject_name = subject_record.get("name") or target
         description = (subject_record.get("description") or "").strip()
         node_type = (subject_record.get("type") or "").strip()
+        subject_type = (
+            (subject_record.get("subject_type") or "").strip()
+            or node_type
+            or next((record.get("subject_type", "") for record in entity_records if record.get("subject_type")), "")
+        )
         related_names = self._dedupe_names([record.get("related_name") for record in entity_records if record.get("related_name")])
         record_names = self._dedupe_names([record.get("name") for record in entity_records if record.get("name") and record.get("name") != subject_name])
 
@@ -1412,6 +1840,28 @@ class KBQAEngine:
                 if answer[-1] not in "\u3002\uff01\uff1f":
                     answer += "\u3002"
                 answer += f" \u5b83\u8fd8\u4e0e {self._format_name_list(related_names)} \u76f4\u63a5\u76f8\u5173\u3002"
+            return self._append_missing_entity_hint(answer, entity_status)
+
+        if intent == "formula":
+            formula = (subject_record.get("formula") or "").strip()
+            if formula:
+                answer = f"{subject_name} \u7684\u5178\u578b\u516c\u5f0f\u6216\u8868\u8fbe\u5f0f\u662f\uff1a{formula}\u3002"
+            elif description:
+                answer = f"\u56fe\u8c31\u6682\u65f6\u6ca1\u6709\u5355\u72ec\u8bb0\u5f55 {subject_name} \u7684\u516c\u5f0f\uff0c\u4f46\u5df2\u77e5\u5b83\u7684\u6982\u5ff5\u4fe1\u606f\uff1a{description}"
+            else:
+                answer = f"\u56fe\u8c31\u6682\u65f6\u6ca1\u6709\u627e\u5230 {subject_name} \u7684\u516c\u5f0f\u8bb0\u5f55\u3002"
+            return self._append_missing_entity_hint(answer, entity_status)
+
+        if intent == "characteristic":
+            characteristics = (subject_record.get("characteristics") or "").strip()
+            if characteristics:
+                answer = f"{subject_name} \u7684\u6838\u5fc3\u7279\u70b9\u5305\u62ec\uff1a{characteristics}"
+            elif description:
+                answer = f"{subject_name} \u7684\u8981\u70b9\u53ef\u4ee5\u4ece\u5b9a\u4e49\u7406\u89e3\uff1a{description}"
+            elif related_names:
+                answer = f"\u56fe\u8c31\u6ca1\u6709\u5355\u72ec\u5199\u51fa {subject_name} \u7684\u7279\u70b9\uff0c\u4f46\u5b83\u4e0e {self._format_name_list(related_names, limit=5)} \u76f4\u63a5\u76f8\u5173\u3002"
+            else:
+                answer = f"\u56fe\u8c31\u6682\u65f6\u6ca1\u6709\u627e\u5230 {subject_name} \u7684\u7279\u70b9\u8bb0\u5f55\u3002"
             return self._append_missing_entity_hint(answer, entity_status)
 
         if intent == "inventor":
@@ -1438,7 +1888,12 @@ class KBQAEngine:
 
         if intent == "application":
             applications = record_names or related_names or record_names_all
-            answer = f"{target} \u7684\u5e38\u89c1\u5e94\u7528\u65b9\u5411\u5305\u62ec {self._format_name_list(applications, limit=5)}\u3002"
+            normalized_question = self._normalize_question(question)
+            asks_for_model = any(token in normalized_question for token in ["\u7528\u4ec0\u4e48\u6a21\u578b", "\u7528\u54ea\u4e9b\u6a21\u578b", "\u4ec0\u4e48\u6a21\u578b"])
+            if subject_type == "Task" or asks_for_model:
+                answer = f"{target} \u5e38\u7528\u6216\u76f8\u5173\u7684\u6a21\u578b/\u6280\u672f\u5305\u62ec {self._format_name_list(applications, limit=6)}\u3002"
+            else:
+                answer = f"{target} \u7684\u5e38\u89c1\u5e94\u7528\u65b9\u5411\u5305\u62ec {self._format_name_list(applications, limit=5)}\u3002"
             return self._append_missing_entity_hint(answer, entity_status)
 
         if intent == "evolution":
@@ -1456,7 +1911,19 @@ class KBQAEngine:
             return self._append_missing_entity_hint(answer, entity_status)
 
         summary_names = related_names or record_names or related_names_all or record_names_all
-        answer = f"\u56fe\u8c31\u4e2d\u4e0e {target} \u76f8\u5173\u7684\u91cd\u70b9\u8282\u70b9\u6709 {self._format_name_list(summary_names, limit=6)}\u3002"
+        if description or node_type:
+            if description and node_type:
+                answer = f"{subject_name} \u5c5e\u4e8e {node_type}\u3002{description}"
+            elif description:
+                answer = f"{subject_name}\uff1a{description}"
+            else:
+                answer = f"{subject_name} \u5c5e\u4e8e {node_type}\u3002"
+            if summary_names:
+                if answer[-1] not in "\u3002\uff01\uff1f":
+                    answer += "\u3002"
+                answer += f" \u56fe\u8c31\u4e2d\u7684\u76f8\u5173\u8282\u70b9\u8fd8\u6709 {self._format_name_list(summary_names, limit=6)}\u3002"
+        else:
+            answer = f"\u56fe\u8c31\u4e2d\u4e0e {target} \u76f8\u5173\u7684\u91cd\u70b9\u8282\u70b9\u6709 {self._format_name_list(summary_names, limit=6)}\u3002"
         return self._append_missing_entity_hint(answer, entity_status)
 
 
@@ -1466,6 +1933,8 @@ class KBQAEngine:
 
         session_ctx = self._get_session_context(session_id)
         raw_entities = self.extract_entities(question)
+        if not raw_entities:
+            raw_entities = self._semantic_entity_candidates(question)
         intent_info = self.match_intent(question, raw_entities, session_ctx=session_ctx)
         entities = self._resolve_context_entities(question, raw_entities, session_ctx, intent_info)
         llm_question = self._compose_llm_question(question, session_ctx)
@@ -1488,9 +1957,22 @@ class KBQAEngine:
                     intent_info,
                 )
                 llm_intent = understanding.get("intent", "general")
-                if llm_intent and (
-                    intent_info.get("confidence", 0) < 0.62 or intent_info.get("intent") in {"general", "definition"}
-                ):
+                local_intent = intent_info.get("intent", "general")
+                local_confidence = intent_info.get("confidence", 0)
+                protected_definition = local_intent == "definition" and (
+                    intent_info.get("reason") in {"entity_only", "explicit_definition"} or self._is_entity_only_question(question, entities)
+                )
+                should_accept_llm_intent = False
+                if llm_intent and llm_intent != "general":
+                    should_accept_llm_intent = (
+                        local_confidence < 0.56
+                        or local_intent == "general"
+                        or (local_intent == "definition" and not protected_definition and local_confidence < 0.7)
+                    )
+                elif llm_intent == "general":
+                    should_accept_llm_intent = local_intent == "general" and local_confidence < 0.5
+
+                if llm_intent and should_accept_llm_intent:
                     intent_info = {
                         "intent": llm_intent,
                         "template": llm_intent,
@@ -1535,6 +2017,7 @@ class KBQAEngine:
                     "graph_hit": False,
                     "query_stage": "llm_direct",
                     "matched_nodes": matched_nodes,
+                    "_general_knowledge_ready": True,
                 }
 
             results, entity_status, cypher, query_stage = self._run_graph_queries(entities, intent)
@@ -1545,15 +2028,33 @@ class KBQAEngine:
             llm_needed_for_answer = self._should_use_llm_for_answer(intent, results, entity_status)
             if llm_needed_for_answer:
                 try:
+                    llm_results = self._build_llm_answer_context(question, intent, entities, results, entity_status)
                     answer = self.llm_service.generate_answer(
                         llm_question,
-                        results,
+                        llm_results,
                         entities,
                         hit_entities=hit_entities,
                         missing_entities=missing_entities,
                         entity_status=entity_status,
                         allow_fallback=False,
                     )
+                    if self._llm_answer_looks_broken(answer, question, intent):
+                        logger.warning("LLM answer looked broken; retrying with minimal context")
+                        answer = self.llm_service.generate_answer(
+                            llm_question,
+                            [],
+                            entities,
+                            hit_entities=hit_entities,
+                            missing_entities=missing_entities,
+                            entity_status=entity_status,
+                            allow_fallback=False,
+                        )
+                    if self._llm_answer_looks_broken(answer, question, intent):
+                        fallback_answer = self._general_knowledge_fallback_answer(question, entities, intent)
+                        if fallback_answer:
+                            answer = fallback_answer
+                        else:
+                            raise ValueError("LLM answer quality check failed")
                     llm_used_for_answer = True
                 except Exception as exc:
                     logger.warning(f"LLM answer generation failed, fallback to template: {exc}")
@@ -1586,6 +2087,7 @@ class KBQAEngine:
                 "graph_hit": len(results) > 0,
                 "query_stage": query_stage,
                 "matched_nodes": matched_nodes,
+                "_general_knowledge_ready": bool(llm_used_for_answer),
             }
         except Exception as exc:
             logger.error(f"LLM QA error: {exc}, falling back to rule-based")
@@ -1594,6 +2096,8 @@ class KBQAEngine:
     def answer_question_rule_based(self, question: str, session_id: Optional[str] = None) -> Dict[str, Any]:
         session_ctx = self._get_session_context(session_id)
         raw_entities = self.extract_entities(question)
+        if not raw_entities:
+            raw_entities = self._semantic_entity_candidates(question)
         intent_info = self.match_intent(question, raw_entities, session_ctx=session_ctx)
         entities = self._resolve_context_entities(question, raw_entities, session_ctx, intent_info)
         intent = intent_info.get("intent", "general")
@@ -1647,11 +2151,46 @@ class KBQAEngine:
         }
 
 
+    def answer_question_agent(
+        self,
+        question: str,
+        session_id: Optional[str] = None,
+        mode: str = "auto",
+    ) -> Dict[str, Any]:
+        logger.info("Question [%s]: %s", mode, question)
+        if mode == "smart":
+            raw_response = self.answer_question_llm(question, session_id=session_id)
+        elif mode == "rule":
+            raw_response = self.answer_question_rule_based(question, session_id=session_id)
+        elif self.use_llm and self.llm_service:
+            raw_response = self.answer_question_llm(question, session_id=session_id)
+        else:
+            raw_response = self.answer_question_rule_based(question, session_id=session_id)
+        raw_response["_agent_mode"] = mode
+        return self.agent_runtime.enrich_response(question, raw_response)
+
+    def general_knowledge_fallback(
+        self,
+        question: str,
+        entities: List[str],
+        intent: str,
+        current_answer: str,
+        allow_llm: bool = True,
+    ) -> Dict[str, Any]:
+        """Answer beyond the graph while keeping provenance explicit."""
+        if allow_llm and self.llm_service and self.llm_service.is_available():
+            return {
+                "answer": self.llm_service.generate_general_knowledge_answer(question, entities),
+                "available": True,
+            }
+        deterministic = self._general_knowledge_fallback_answer(question, entities, intent)
+        return {
+            "answer": deterministic or current_answer,
+            "available": bool(deterministic),
+        }
+
     def answer_question(self, question: str, session_id: Optional[str] = None) -> Dict[str, Any]:
-        logger.info(f"Question: {question}")
-        if self.use_llm and self.llm_service:
-            return self.answer_question_llm(question, session_id=session_id)
-        return self.answer_question_rule_based(question, session_id=session_id)
+        return self.answer_question_agent(question, session_id=session_id, mode="auto")
 
 
 kbqa_engine: Optional[KBQAEngine] = None
@@ -1697,7 +2236,7 @@ async def lifespan(app: FastAPI):
         pass
 
 
-app = FastAPI(title="NLP 知识图谱问答系统", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="GraphMind GraphRAG Agent", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -1719,8 +2258,8 @@ def root():
 def api_info():
     engine = kbqa_engine
     return {
-        "message": "NLP 知识图谱智能问答系统",
-        "version": "2.0.0",
+        "message": "GraphMind GraphRAG 知识 Agent",
+        "version": "3.0.0",
         "engine_ready": engine is not None,
         "engine_error": kbqa_engine_error,
         "llm_enabled": bool(engine and engine.use_llm),
@@ -1734,6 +2273,7 @@ def api_info():
             "entity_subgraph": "/api/graph/entity/{name}",
             "types": "/api/types",
             "search": "/api/search",
+            "tools": "/api/tools",
             "health": "/api/health",
         },
     }
@@ -1776,7 +2316,13 @@ def ask_question_smart(request: QuestionRequest):
     try:
         if not engine.use_llm:
             raise HTTPException(status_code=503, detail="LLM service not available")
-        return AnswerResponse(**engine.answer_question_llm(request.question, session_id=request.session_id))
+        return AnswerResponse(
+            **engine.answer_question_agent(
+                request.question,
+                session_id=request.session_id,
+                mode="smart",
+            )
+        )
     except HTTPException:
         raise
     except Exception as exc:
@@ -1788,7 +2334,13 @@ def ask_question_smart(request: QuestionRequest):
 def ask_question_rule(request: QuestionRequest):
     engine = require_kbqa_engine()
     try:
-        return AnswerResponse(**engine.answer_question_rule_based(request.question, session_id=request.session_id))
+        return AnswerResponse(
+            **engine.answer_question_agent(
+                request.question,
+                session_id=request.session_id,
+                mode="rule",
+            )
+        )
     except Exception as exc:
         logger.error(f"Error in rule-based QA: {exc}")
         raise HTTPException(status_code=500, detail=str(exc))
@@ -1803,6 +2355,11 @@ def get_entities():
     except Exception as exc:
         logger.error(f"Error getting entities: {exc}")
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/tools")
+def get_agent_tools():
+    return {"tools": GraphMindRuntime.tool_definitions()}
 
 
 @app.get("/api/stats")

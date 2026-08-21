@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NLP 知识图谱智能问答系统</title>
+    <title>GraphMind · GraphRAG 知识 Agent</title>
 
     <!-- Vue 3 -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
@@ -201,6 +201,37 @@
             text-decoration: none;
         }
         .msg-meta .tag-link:hover { text-decoration: underline; }
+
+        .agent-status {
+            margin-top: 10px; padding-top: 9px;
+            border-top: 1px solid var(--border-soft);
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+            font-size: 0.72em; color: var(--text-muted);
+        }
+        .status-badge {
+            padding: 2px 8px; border-radius: 999px; font-weight: 600;
+            background: #d1fae5; color: #065f46;
+        }
+        .status-badge.mixed { background: #fef3c7; color: #92400e; }
+        .status-badge.general-knowledge { background: #fee2e2; color: #991b1b; }
+        .status-badge.unavailable { background: #e5e7eb; color: #4b5563; }
+        .evidence-list {
+            display: grid; gap: 6px; margin-top: 8px;
+        }
+        .evidence-card {
+            padding: 7px 9px; border: 1px solid #e0e7ff;
+            border-radius: 8px; background: #f8faff;
+            color: var(--text-muted); font-size: 0.72em; line-height: 1.45;
+        }
+        .evidence-card strong { color: var(--primary-dark); margin-right: 5px; }
+        .trace-details {
+            margin-top: 7px; color: var(--text-muted); font-size: 0.72em;
+        }
+        .trace-details summary { cursor: pointer; color: var(--primary); }
+        .trace-step {
+            margin-top: 5px; padding-left: 8px;
+            border-left: 2px solid #c7d2fe;
+        }
 
         .chat-input-area {
             padding: 14px 16px;
@@ -442,8 +473,8 @@
             <div class="brand">
                 <div class="brand-logo">🧠</div>
                 <div class="brand-text">
-                    <h1>NLP 知识图谱智能问答系统</h1>
-                    <p>自然语言处理领域 · 知识图谱可视化 · 大模型增强问答</p>
+                    <h1>GraphMind · GraphRAG 知识 Agent</h1>
+                    <p>结构化图检索 · 多跳证据路径 · 可解释回答</p>
                 </div>
             </div>
             <div class="topbar-stats">
@@ -463,7 +494,7 @@
                         <div class="icon">💬</div>
                         <span>智能问答</span>
                     </div>
-                    <span class="chip chip-info">KBQA + LLM</span>
+                    <span class="chip chip-info">GraphRAG Agent</span>
                 </div>
                 <div class="chat-container" ref="chatContainer">
                     <div v-for="(msg, idx) in messages" :key="idx" :class="['message', msg.role]">
@@ -478,6 +509,28 @@
                                     <a v-for="node in msg.matched_nodes.slice(0, 5)" :key="node"
                                        class="tag-link" @click="focusOnEntity(node)">{{ node }}</a>
                                 </div>
+                                <div class="agent-status" v-if="msg.role === 'bot' && msg.status">
+                                    <span :class="['status-badge', {
+                                        'mixed': msg.status === 'mixed',
+                                        'general-knowledge': msg.status === 'general_knowledge',
+                                        'unavailable': ['graph_context_only', 'general_knowledge_unavailable'].includes(msg.status)
+                                    }]">
+                                        {{ statusLabel(msg.status) }}
+                                    </span>
+                                    <span>Evidence {{ Math.round((msg.evidence_score || 0) * 100) }}%</span>
+                                    <span>· {{ msg.stop_reason }}</span>
+                                </div>
+                                <div class="evidence-list" v-if="msg.role === 'bot' && msg.citations && msg.citations.length">
+                                    <div class="evidence-card" v-for="item in msg.citations" :key="item.id">
+                                        <strong>[{{ item.id }}]</strong>{{ item.content }}
+                                    </div>
+                                </div>
+                                <details class="trace-details" v-if="msg.role === 'bot' && msg.tool_trace && msg.tool_trace.length">
+                                    <summary>查看 Agent 工具轨迹（{{ msg.tool_trace.length }} 步）</summary>
+                                    <div class="trace-step" v-for="(step, stepIdx) in msg.tool_trace" :key="stepIdx">
+                                        <strong>{{ step.stage }}</strong> · {{ step.summary }}
+                                    </div>
+                                </details>
                             </template>
                         </div>
                     </div>
@@ -550,7 +603,7 @@
 
                     <div v-if="!graphLoading && !graphData.nodes.length" class="graph-empty">
                         <div class="big-icon">🕸️</div>
-                        <div>暂无图谱数据，请先构建知识图谱</div>
+                        <div>{{ graphError || '暂无图谱数据，请先构建知识图谱' }}</div>
                     </div>
 
                     <!-- 节点详情 -->
@@ -600,7 +653,7 @@
             setup() {
                 // ------------- 状态 -------------
                 const messages = ref([
-                    { role: 'bot', content: '你好！我是 NLP 知识图谱问答助手，可以提问，也可以在右侧点击节点查看关系网。' }
+                    { role: 'bot', content: '你好！我是 GraphMind。我会优先用知识图谱证据回答；图谱未覆盖时也会提供通识补充，并明确提示其可能不准确、需要核验。' }
                 ]);
                 const currentQuestion = ref('');
                 const isAsking = ref(false);
@@ -617,6 +670,7 @@
                 const graphChart = ref(null);
                 const graphLoading = ref(false);
                 const graphData = reactive({ nodes: [], links: [], categories: [] });
+                const graphError = ref('');
                 const viewMode = ref('full'); // 'full' | 'entity'
                 const centerEntity = ref('');
                 const subgraphDepth = ref(1);
@@ -634,6 +688,13 @@
 
                 // ------------- 工具函数 -------------
                 const typeColor = (t) => typeColorMap[t] || '#999';
+                const statusLabel = (status) => ({
+                    grounded: '图谱证据回答',
+                    mixed: '图谱上下文 + 通识补充',
+                    general_knowledge: '通识回答 · 待核验',
+                    graph_context_only: '仅有图谱上下文 · 回答不足',
+                    general_knowledge_unavailable: '通识回答服务未配置'
+                }[status] || status);
 
                 const scrollToBottom = () => nextTick(() => {
                     if (chatContainer.value) {
@@ -671,33 +732,44 @@
                     try {
                         const r = await fetch(`${API}/api/stats`);
                         const d = await r.json();
+                        if (!r.ok) throw new Error(d.detail || '统计接口不可用');
                         Object.assign(stats, d);
-                    } catch (e) { console.error(e); }
+                    } catch (e) { console.warn('统计接口暂不可用'); }
                 };
 
                 const fetchTypes = async () => {
                     try {
                         const r = await fetch(`${API}/api/types`);
                         const d = await r.json();
+                        if (!r.ok) throw new Error(d.detail || '类型接口不可用');
                         typeColorMap = d.entity_colors || {};
-                    } catch (e) { console.error(e); }
+                    } catch (e) { console.warn('类型接口暂不可用'); }
                 };
 
                 // ------------- 图谱数据 -------------
                 const fetchFullGraph = async (limit = 250) => {
                     graphLoading.value = true;
+                    graphError.value = '';
                     try {
                         const r = await fetch(`${API}/api/graph?limit=${limit}`);
                         const d = await r.json();
+                        if (!r.ok || !Array.isArray(d.nodes)) {
+                            throw new Error(d.detail || '图谱接口未返回有效数据');
+                        }
                         graphData.nodes = d.nodes;
-                        graphData.links = d.links;
-                        graphData.categories = d.categories;
+                        graphData.links = Array.isArray(d.links) ? d.links : [];
+                        graphData.categories = Array.isArray(d.categories) ? d.categories : [];
                         viewMode.value = 'full';
                         centerEntity.value = '';
                         disabledTypes.value = [];
                         renderGraph();
                     } catch (e) {
-                        console.error('获取图谱失败', e);
+                        console.warn('图谱接口暂不可用');
+                        graphData.nodes = [];
+                        graphData.links = [];
+                        graphData.categories = [];
+                        graphError.value = '图数据库尚未就绪，请启动 Neo4j 后刷新';
+                        if (chartInstance) chartInstance.clear();
                     } finally {
                         graphLoading.value = false;
                     }
@@ -705,22 +777,25 @@
 
                 const fetchEntitySubgraph = async (name, depth = subgraphDepth.value) => {
                     graphLoading.value = true;
+                    graphError.value = '';
                     try {
                         const r = await fetch(`${API}/api/graph/entity/${encodeURIComponent(name)}?depth=${depth}&limit=80`);
                         const d = await r.json();
+                        if (!r.ok) throw new Error(d.detail || '实体子图接口不可用');
                         if (!d.nodes || !d.nodes.length) {
                             alert(`未找到 "${name}" 相关节点`);
                             return;
                         }
                         graphData.nodes = d.nodes;
-                        graphData.links = d.links;
-                        graphData.categories = d.categories;
+                        graphData.links = Array.isArray(d.links) ? d.links : [];
+                        graphData.categories = Array.isArray(d.categories) ? d.categories : [];
                         viewMode.value = 'entity';
                         centerEntity.value = d.center || name;
                         disabledTypes.value = [];
                         renderGraph();
                     } catch (e) {
-                        console.error('获取子图失败', e);
+                        console.warn('实体子图接口暂不可用');
+                        graphError.value = '暂时无法加载实体子图，请检查 Neo4j 连接';
                     } finally {
                         graphLoading.value = false;
                     }
@@ -905,6 +980,7 @@
                             body: JSON.stringify({ question: q, session_id: sessionId.value })
                         });
                         const d = await r.json();
+                        if (!r.ok) throw new Error(d.detail || '问答服务暂不可用');
                         // 替换loading消息
                         const idx = messages.value.indexOf(loadingMsg);
                         if (idx !== -1) {
@@ -912,7 +988,14 @@
                                 role: 'bot',
                                 content: d.answer,
                                 matched_nodes: d.matched_nodes || [],
-                                entities: d.entities || []
+                                entities: d.entities || [],
+                                status: d.status,
+                                stop_reason: d.stop_reason,
+                                evidence_score: d.evidence_score || 0,
+                                knowledge_notice: d.knowledge_notice,
+                                citations: d.citations || [],
+                                tool_trace: d.tool_trace || [],
+                                evidence_graph: d.evidence_graph || { nodes: [], links: [] }
                             });
                         }
                         // 联动图谱: 高亮匹配节点 + 若只有1个实体则切换子图
@@ -934,7 +1017,7 @@
                         if (idx !== -1) {
                             messages.value.splice(idx, 1, {
                                 role: 'bot',
-                                content: '⚠️ 服务器连接失败，请确保后端已启动: python qa_system.py'
+                                content: '⚠️ 问答服务暂不可用，请检查后端与 Neo4j 状态'
                             });
                         }
                     } finally {
@@ -971,11 +1054,11 @@
                 return {
                     messages, currentQuestion, isAsking, chatContainer,
                     stats, examples,
-                    graphChart, graphLoading, graphData,
+                    graphChart, graphLoading, graphData, graphError,
                     viewMode, centerEntity, subgraphDepth,
                     disabledTypes, selectedNode,
                     searchQuery, searchResults, searchFocus,
-                    typeColor, formatBotText: safeFormatBotText,
+                    typeColor, statusLabel, formatBotText: safeFormatBotText,
                     sendQuestion, askQuestion, askAboutNode,
                     onSearch, onSearchBlur, selectSearchResult,
                     toggleType, refreshGraph, resetToFullGraph,
