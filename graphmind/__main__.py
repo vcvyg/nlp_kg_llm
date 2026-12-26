@@ -6,14 +6,14 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .dialogue import Conversation
-from .domains import LOADERS, POLICIES
+from .domains import LOADERS, POLICIES, RETRIEVERS
 from .knowledge import build
 from .query import Index
 
 
 def chat(index, texts):
     session = Conversation(index, POLICIES[index.snapshot.domain]())
-    print("劳动合同文本 · 仅供核对条文，不判断个案。")
+    print("劳动权益 · 仅供核对条文，不判断个案。")
     for text in texts:
         result = session.step(text)
         print(f"\n> {text}\n[{result.status}] {result.message}")
@@ -34,7 +34,15 @@ def main():
     query = commands.add_parser("lookup", help="查名称、别名或相似候选")
     query.add_argument("term")
     query.add_argument("--domain", choices=LOADERS, default="nlp")
-    talk = commands.add_parser("chat", help="每个参数代表一轮劳动合同陈述")
+    retrieve = commands.add_parser(
+        "retrieve", help="按图谱、稀疏向量或融合排名检索候选"
+    )
+    retrieve.add_argument("term")
+    retrieve.add_argument("--domain", choices=RETRIEVERS, default="labor_rights")
+    retrieve.add_argument(
+        "--mode", choices=("graph", "vector", "hybrid"), default="hybrid"
+    )
+    talk = commands.add_parser("chat", help="每个参数代表一轮劳动权益咨询")
     talk.add_argument("messages", nargs="+")
     analyze = commands.add_parser(
         "analyze", help="按轮重放，输出当前 5W1H 事件、条件与依据"
@@ -69,7 +77,11 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
-    if args.command == "analyze":
+    if args.command == "retrieve":
+        engine = RETRIEVERS[args.domain](Index(snapshot))
+        candidates = engine.search(args.term, mode=args.mode)
+        print(json.dumps([asdict(c) for c in candidates], ensure_ascii=False, indent=2))
+    elif args.command == "analyze":
         session = Conversation(Index(snapshot), POLICIES[args.domain]())
         for message in args.messages:
             turn = session.step(message)

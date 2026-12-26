@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+Fact = bool | str | None
 Polarity = Literal["affirmed", "denied", "unknown"]
 Mode = Literal["stated", "reported", "inferred"]
 VALUES = {"affirmed": True, "denied": False, "unknown": None}
@@ -53,6 +54,7 @@ class Frame:
     content: str | None = None
     polarity: Polarity = "affirmed"
     mode: Mode = "stated"
+    value: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -100,6 +102,7 @@ class EventType:
     roles: frozenset[str]
     # Only direct observations of a single, revisable condition can drive retrieval.
     condition: str | None = None
+    values: frozenset[str] = frozenset()
 
 
 class Contradiction(ValueError):
@@ -121,6 +124,14 @@ class EventSchema:
             or frame.mode not in ("stated", "reported", "inferred")
         ):
             raise ValueError("invalid event type, polarity or mode")
+        if spec.values:
+            if not spec.condition or not (
+                (frame.polarity == "unknown" and frame.value is None)
+                or (frame.polarity == "affirmed" and frame.value in spec.values)
+            ):
+                raise ValueError("invalid categorical condition")
+        elif frame.value is not None:
+            raise ValueError("undeclared categorical condition")
         for person in frame.who:
             if person.role not in spec.roles or not person.entity.strip():
                 raise ValueError("invalid event role or entity")
@@ -144,9 +155,22 @@ class EventSchema:
     def _condition(self, frame: Frame) -> str | None:
         return self.kinds[frame.what].condition if frame.mode == "stated" else None
 
+    def retire(self, situation: Situation, fields: set[str]) -> Situation:
+        """Archive superseded conditions and remove their incident links."""
+        retired = tuple(e for e in situation.events if self._condition(e) in fields)
+        ids = {e.id for e in retired}
+        return Situation(
+            situation.domain,
+            tuple(e for e in situation.events if e.id not in ids),
+            tuple(
+                l for l in situation.links if l.left not in ids and l.right not in ids
+            ),
+            situation.superseded + retired,
+        )
+
     def apply(
         self, previous: Situation, extraction: Extraction, message: str, turn: int
-    ) -> tuple[Situation, dict[str, bool | None]]:
+    ) -> tuple[Situation, dict[str, Fact]]:
         """Build a candidate snapshot. The caller commits only after policy checks."""
         if previous.domain != self.domain:
             raise ValueError("event graph and schema domains differ")
@@ -160,7 +184,9 @@ class EventSchema:
             key = self._condition(frame)
             old = None
             if key:
-                value = VALUES[frame.polarity]
+                value = (
+                    frame.value if frame.value is not None else VALUES[frame.polarity]
+                )
                 if key in facts and facts[key] != value:
                     raise Contradiction(key)
                 facts[key] = value

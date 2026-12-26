@@ -36,7 +36,7 @@ article,aside{background:var(--paper);border:1px solid var(--line);border-radius
 .tools button,.row button{font-size:13px;padding:6px 11px}
 .tag,.flag{color:var(--green);font-size:12px;font-weight:600;background:var(--mint);border-radius:6px;padding:4px 9px}
 .flag{background:#fff1dc;color:var(--warn)}
-#thread{margin:18px 0 0;max-height:430px;overflow:auto;min-height:164px}
+#thread{margin:18px 0 0;max-height:655px;overflow:auto;min-height:164px}
 .speech{border-radius:14px 14px 14px 3px;background:#f1f5f4;margin:10px 0;padding:11px 15px;max-width:92%;width:fit-content;overflow-wrap:anywhere}
 .mine{background:var(--green);color:white;border-radius:14px 14px 3px 14px;margin-left:auto}
 input{padding:12px 14px;border:1px solid #bdcfca;border-radius:10px;flex:1;min-width:0;background:#fdfefd;font-size:16px}
@@ -103,13 +103,40 @@ summary{cursor:pointer}
 mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
 .speech{white-space:pre-wrap}
 .connect{margin:5px 0 0 21px;font-size:13px;color:var(--green)}
+#finder{margin-top:20px}
+#retrieve .grid{grid-template-columns:1fr 1.12fr}
+#retrieve .row{flex-wrap:wrap}
+#hits button{display:block;width:100%;margin:8px 0;padding:11px 14px;text-align:left}
+#hits button small,#passage small{display:block}
+#hits button b{display:block;font-weight:600}
+#hits button[aria-pressed=true]{box-shadow:inset 3px 0 var(--green)}
+#passage .row a{color:var(--green);font-size:14px}
+#passage .ranks{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+#passage .original{font-size:16px;line-height:1.95;background:#f6faf7;padding:15px;border-left:3px solid var(--green)}
+#passage .origin{font-size:14px;color:var(--soft);margin:8px 0}
+#passage button{font-size:14px;margin-top:16px}
+#bench{margin:16px 0;padding:13px 18px;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+#bench summary{color:var(--green);font-size:15px;font-weight:650}
+#reportBody table{width:100%;border-collapse:collapse;color:var(--ink);font-size:14px;line-height:1.7;margin:9px 0}
+#reportBody th,#reportBody td{border-bottom:1px solid var(--line);padding:6px 3px;text-align:right;font-variant-numeric:tabular-nums}
+#reportBody th:first-child,#reportBody td:first-child{text-align:left}
+#reportBody h3{color:var(--ink);margin:14px 0 5px}
+#reportBody .cases{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#reportBody .case{text-align:left;display:block;width:100%;padding:7px 9px;margin:6px 0;color:var(--ink)}
+#reportBody .case small{display:block;color:var(--green);margin-top:2px}
 [hidden]{display:none!important}
 @media(max-width:780px){
  header{flex-wrap:wrap;padding:14px 0;gap:12px}
  header small{display:none}
- nav button{font-size:13px;padding:6px 9px}
+ nav button{font-size:13px;padding:6px 7px}
+ #retrieve .tools{gap:4px}
+ #retrieve .tools button{padding:6px 9px}
+ #passage{scroll-margin-top:10px}
+ #bench{padding:12px}
+ #reportBody .cases{grid-template-columns:1fr;gap:0}
+ #reportBody table{font-size:13px}
  main{padding:24px 0 40px}
- .grid{grid-template-columns:1fr;gap:14px;margin-top:18px}
+ .grid,#retrieve .grid{grid-template-columns:1fr;gap:14px;margin-top:18px}
  article,aside{padding:16px}
  .primary{padding:12px}
  #thread{min-height:0;max-height:300px}
@@ -125,15 +152,16 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
  </div>
  <nav aria-label="切换领域">
   <button id="laborTab" aria-pressed="true">劳动权益</button>
+  <button id="retrieveTab" aria-pressed="false">条文检索</button>
   <button id="nlpTab" aria-pressed="false">NLP 图谱</button>
  </nav>
 </header>
 <main>
  <section id="labor">
   <h1>劳动权益知识图谱</h1>
-  <p class="muted">在情境对话里核对合同签订与交付，或在领域全图中检索工资、休假和工伤等议题。</p>
+  <p class="muted">选择一个场景，或直接说说遇到的事。可以随时更正细节，查看回答依据如何变化。</p>
   <div class="tools" id="scenarios" aria-label="切换示例并开始新对话">
-   <button id="contract">合同去向</button><button id="notice">到岗通知</button>
+   <button id="contract">合同去向</button><button id="overtime">加班工资</button><button id="leave">年假天数</button><button id="notice">到岗通知</button>
    <button id="multiple">多事件与更正</button><button id="blank">自己输入</button>
   </div>
   <div class="grid">
@@ -179,6 +207,28 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
    </aside>
   </div>
  </section>
+ <section id="retrieve" hidden>
+  <h1>条文检索</h1>
+  <p class="muted">同一个问题可以用三种方式查找。这里的候选条文只供核对，不会改写对话中的事实和引用。</p>
+  <form id="finder"><input id="question" maxlength="300" required value="休息日安排补休还有加班费吗？" aria-label="检索问题"><button class="primary">检索</button></form>
+  <div id="queryExamples" class="tools"></div>
+  <details id="bench">
+   <summary>对照实验 · 查看三种检索方式的得分和分歧题</summary>
+   <div id="reportBody"></div>
+  </details>
+  <div class="grid">
+   <article>
+    <div class="row"><h2>候选条文</h2><span class="tag" id="hitCount"></span></div>
+    <div id="modes" class="tools" aria-label="检索方式">
+     <button data-mode="hybrid" aria-pressed="true">双路融合</button>
+     <button data-mode="graph" aria-pressed="false">仅图谱</button>
+     <button data-mode="vector" aria-pressed="false">仅向量</button>
+    </div>
+    <div id="hits" aria-live="polite"></div>
+   </article>
+   <aside id="passage" aria-live="polite"></aside>
+  </div>
+ </section>
  <section id="nlp" hidden>
   <h1>查一条关系的来处</h1>
   <p class="muted">检索 2.0 的手工知识记录。点击关联节点继续探索，悬停可看原始记录位置。</p>
@@ -218,7 +268,6 @@ async function api(path,data){
  return r.json()
 }
 function report(e){el('error').textContent=e.message}
-const labels={signed:'双方是否签过',received:'是否拿到文本'}
 const statuses={recorded:'仅记录事件',clarify:'需要追问',references:'可查条文',conflict:'说法冲突',uncertain:'信息不足',missing_evidence:'缺少依据',out_of_scope:'超出演示范围'}
 function reveal(event){
  const bubbles=el('thread').querySelectorAll('.mine')
@@ -230,7 +279,7 @@ function reveal(event){
  bubble.append(chars.slice(end).join(''))
  bubble.scrollIntoView({block:'nearest'})
 }
-function renderEvents({events,links,superseded}){
+function renderEvents({events,links,superseded},values){
  const panel=el('timeline')
  panel.replaceChildren()
  el('eventFocus').hidden=!events.length
@@ -254,9 +303,9 @@ function renderEvents({events,links,superseded}){
   add(row,'span',origin[event.mode]+' · '+polarity[event.polarity],event.polarity==='affirmed'?'tag':'flag')
   const dl=add(card,'dl',''), when=event.when
   const fields=[
-   ['参与人',event.who.map(p=>p.mention+'（'+p.role+'）').join('、')],
+   ['条件判定',values[event.value]],['参与人',event.who.map(p=>p.mention+'（'+p.role+'）').join('、')],
    ['发生时间',when.occurred],['涉及时间',when.effective],['持续时间',when.duration],
-   ['地点',event.where],['原因',event.why],['方式',event.how],['转述内容',event.content]
+   ['地点',event.where],['原因',event.why],['方式',event.how],[event.mode==='reported'?'转述内容':'原文内容',event.content]
   ]
   const known=fields.filter(([,value])=>value)
   for(const [name,value] of known){add(dl,'dt',name);add(dl,'dd',value)}
@@ -282,7 +331,7 @@ async function talk(next){
  el('error').textContent=''
  el('talk').querySelector('button').disabled=true
  try{
-  const {history,current:t,pending}=await api('dialogue',{messages:next})
+  const {history,current:t,labels,values,choices:options}=await api('dialogue',{messages:next})
   messages=next
   el('text').value=''
   const thread=el('thread')
@@ -297,14 +346,14 @@ async function talk(next){
   const focus=t.status==='recorded'
   el('contractFocus').hidden=focus
   el('eventFocus').open=t.situation.links.length>0
-  renderEvents(t.situation)
+  renderEvents(t.situation,values)
   visual.update(t)
   const facts=el('facts')
   facts.replaceChildren()
   for(const [key,label] of Object.entries(labels)){
    const row=add(facts,'div','','row')
    add(row,'span',label)
-   const value=key in t.facts?t.facts[key]===null?'不清楚':t.facts[key]?'是':'否':'尚未确认'
+   const value=key in t.facts?t.facts[key]===null?'不清楚':values[t.facts[key]]||(t.facts[key]?'是':'否'):'尚未确认'
    add(row,'b',t.changed.includes(key)?'已更正 · '+value:value,t.changed.includes(key)?'flag':'')
   }
   const topics=el('topics'), sources=el('sources')
@@ -314,24 +363,35 @@ async function talk(next){
    add(topics,'small','待区分')
    for(const h of t.hypotheses)add(topics,'span',h,'tag')
   }
-  if(!t.hypotheses.length)add(topics,'small',t.status==='recorded'?'只记录陈述，未作合同情形判断。':'本轮暂停判断，保留此前事实。')
+  if(!t.hypotheses.length)add(topics,'small','本轮未采用新的判断依据。')
   if(!t.evidence.length)add(sources,'p','本轮暂不引用。','muted')
-  for(const n of [...t.evidence].sort((a,b)=>Number(t.support_ids.includes(b.id))-Number(t.support_ids.includes(a.id)))){
-   const ref=n.sources[0], card=add(sources,'div','','source')
+  const related=t.evidence.filter(n=>!t.support_ids.includes(n.id))
+  let other
+  if(related.length>1){
+   other=document.createElement('details')
+   add(other,'summary','其他关联条文（'+related.length+'）')
+  }
+  const highlights=new Map(t.highlights)
+  const priority=n=>t.support_ids.includes(n.id)?t.support_ids.indexOf(n.id):Infinity
+  for(const n of [...t.evidence].sort((a,b)=>priority(a)-priority(b))){
+   const parent=other&&!t.support_ids.includes(n.id)?other:sources
+   const ref=n.sources[0], card=add(parent,'div','','source')
    const line=add(card,'div','','row')
    const link=add(line,'a',ref.locator+' ↗')
    add(line,'span',t.support_ids.includes(n.id)?'回答依据':'关联条文','tag')
    link.href=ref.document
    link.target='_blank'
    link.rel='noopener noreferrer'
-   add(card,'p',n.description)
+   const excerpt=highlights.get(n.id), at=excerpt?n.description.indexOf(excerpt):-1
+   if(at===-1) add(card,'p',n.description)
+   else{
+    const text=add(card,'p',n.description.slice(0,at))
+    add(text,'mark',excerpt)
+    text.append(n.description.slice(at+excerpt.length))
+   }
    add(card,'small','资料版本 '+ref.version)
   }
-  const options=t.status==='recorded'?[]:
-   pending==='signed'?['我没签合同','签过','签过，但公司没给我一份','不清楚']:
-   pending==='received'?['我拿到了','公司没给我一份','不知道']:
-   t.facts.signed===false?['不对，签过，但公司没给我一份','签过，我拿到了']:
-   t.status==='references'?[]:['我没签合同','签过，但公司没给我一份','签过，我拿到了']
+  if(other)sources.append(other)
   const choices=el('choices')
   choices.hidden=!options.length
   choices.replaceChildren()
@@ -380,18 +440,22 @@ async function loadAudit(){
   add(row,'small',i.source.locator+' · '+(i.reason==='missing_endpoint'?'缺少端点':i.reason))
  }
 }
-for(const name of ['labor','nlp'])el(name+'Tab').onclick=()=>{
- for(const id of ['labor','nlp']){
+const views=['labor','retrieve','nlp']
+for(const name of views)el(name+'Tab').onclick=()=>{
+ for(const id of views){
   el(id).hidden=name!==id
   el(id+'Tab').setAttribute('aria-pressed',String(name===id))
  }
  el('error').textContent=''
  if(name==='nlp'&&!el('results').children.length)search(el('term').value)
+ if(name==='retrieve'&&!el('hits').children.length)retrieve()
 }
 for(const term of ['BERT','Transformer','指令微调','注意力机制'])chip(el('examples'),term,()=>search(term))
 el('talk').onsubmit=e=>{e.preventDefault();if(el('text').value.trim())talk([...messages,el('text').value.trim()])}
 el('search').onsubmit=e=>{e.preventDefault();if(el('term').value.trim())search(el('term').value.trim())}
 el('reset').onclick=el('contract').onclick=()=>talk(['我手上没有劳动合同'])
+el('overtime').onclick=()=>talk(['公司让我周六在长沙加班了三小时，加班费怎么算？'])
+el('leave').onclick=()=>talk(['我每年有几天带薪年假？'])
 el('notice').onclick=()=>talk(['老板昨天在长沙通过微信通知我，因为项目结束，下个月不用来了。这算辞退吗？'])
 el('multiple').onclick=()=>talk(['上个月我在武汉入职，后来我加班了三小时。我没签劳动合同。','不对，昨天我和公司签了劳动合同，但公司没给我一份。'])
 el('blank').onclick=()=>{
@@ -405,6 +469,124 @@ el('blank').onclick=()=>{
  el('text').value=''
  el('text').focus()
 }
+let requestNo=0,mode='hybrid'
+function readCandidate(hit,position){
+ const pane=el('passage'),n=hit.node,prop=Object.fromEntries(n.properties),ref=n.sources[0]
+ pane.replaceChildren()
+ const row=add(pane,'div','','row')
+ add(row,'h2',n.name)
+ const official=add(row,'a','官方原文 ↗')
+ official.href=ref.document
+ official.target='_blank'
+ official.rel='noopener noreferrer'
+ add(pane,'div',[prop.chapter,prop.section,'版本 '+ref.version].filter(Boolean).join(' · '),'origin')
+ const ranks=add(pane,'div','','ranks')
+ if(mode==='hybrid')add(ranks,'span','融合第 '+position+' 位','tag')
+ if(hit.graph_rank)add(ranks,'span','图谱第 '+hit.graph_rank+' 位','tag')
+ if(hit.vector_rank)add(ranks,'span','向量第 '+hit.vector_rank+' 位','tag')
+ if(prop.excluded)add(pane,'p',prop.excluded,'flag')
+ add(pane,'p',n.description,'original')
+ if(hit.via.length)add(pane,'p','关联议题 · '+hit.via.join('、'),'origin')
+ if(hit.similarity!=null)add(pane,'small','正文与问题的余弦相似度 '+hit.similarity.toFixed(3)+'，仅用于排序。')
+ chip(pane,'在知识图谱中展开 ↗',async()=>{
+  el('laborTab').click()
+  visual.render(true)
+  await visual.explore({node_id:n.id})
+  el('graphPanel').scrollIntoView({block:'start'})
+ })
+}
+async function retrieve(){
+ const term=el('question').value.trim()
+ if(!term){el('question').focus();return}
+ const ticket=++requestNo, box=el('hits')
+ box.replaceChildren()
+ el('hitCount').textContent='检索中'
+ el('passage').replaceChildren()
+ el('error').textContent=''
+ try{
+  const rows=await api('retrieve/labor_rights',{term,mode})
+  if(ticket!==requestNo)return
+  el('hitCount').textContent=rows.length+' 条候选'
+  if(!rows.length){
+   add(box,'p','没有匹配的候选条文。')
+   add(el('passage'),'p','可以补充法律名称和条号，或试试上方示例。','muted')
+   return
+  }
+  rows.forEach((hit,i)=>{
+   const button=chip(box,'',()=>{
+    Array.from(box.children).forEach(b=>b.setAttribute('aria-pressed', String(b===button)))
+    readCandidate(hit,i+1)
+    if(matchMedia('(max-width:780px)').matches)el('passage').scrollIntoView({block:'start'})
+   })
+   button.setAttribute('aria-pressed',String(i===0))
+   add(button,'b',(i+1)+'　'+hit.node.name)
+   const routes=[hit.graph_rank?'图谱':'',hit.vector_rank?'向量':''].filter(Boolean)
+   add(button,'small',routes.join(' + ')+' · '+hit.node.description.slice(0,23)+(hit.node.description.length>23?'…':''))
+  })
+  readCandidate(rows[0],1)
+ }catch(e){
+  if(ticket===requestNo){el('hitCount').textContent='检索失败';report(e)}
+ }
+}
+const modes=el('modes').querySelectorAll('button')
+for(const b of modes)b.onclick=()=>{
+ mode=b.dataset.mode
+ for(const item of modes)item.setAttribute('aria-pressed',String(item===b))
+ retrieve()
+}
+el('finder').onsubmit=e=>{e.preventDefault();retrieve()}
+for(const text of ['休息日安排补休还有加班费吗？','申请工伤认定需要哪些材料？','仲裁时效是多久？','劳动合同法第16条']){
+ chip(el('queryExamples'),text,()=>{el('question').value=text;retrieve()})
+}
+
+// Read archived rankings for comparison only. A replay sends just the question.
+el('bench').ontoggle=async()=>{
+ const box=el('reportBody')
+ if(!el('bench').open||box.children.length)return
+ add(box,'p','读取离线评测结果…')
+ try{
+  const report=await api('evaluation/labor_rights')
+  box.replaceChildren()
+  const rows=report.rankings.filter(r=>r.split==='natural')
+  add(box,'p','本次使用 '+rows.length+' 道人工编写的自然问句。只看目标条文排在第几位，不评判回答是否正确。')
+  const table=add(box,'table',''),head=add(table,'thead',''),title=add(head,'tr','')
+  for(const text of ['检索方式','首位命中','前三命中','MRR@5'])add(title,'th',text)
+  const body=add(table,'tbody','')
+  const hit=(row,method,k)=>row[method].slice(0,k).some(key=>row.gold.includes(key))
+  for(const [key,name] of Object.entries({graph:'仅图谱',vector:'仅向量',hybrid:'双路融合'})){
+   const tr=add(body,'tr','')
+   add(tr,'th',name)
+   for(const k of [1,3])add(tr,'td',rows.filter(r=>hit(r,key,k)).length+' / '+rows.length)
+   add(tr,'td',report.scores.natural[key]['mrr@5'].toFixed(4))
+  }
+  add(box,'small','MRR@5 为前五名中首个目标条文的排名倒数均值。精确条号和域外问题单独评测。')
+  const cases=add(box,'div','','cases')
+  for(const [a,b,label] of [['hybrid','vector','融合补回'],['vector','hybrid','融合漏掉']]){
+   const list=rows.filter(r=>hit(r,a,3)&&!hit(r,b,3))
+   const column=add(cases,'div','')
+   add(column,'h3',label+' · '+list.length+' 题')
+   for(const row of list){
+    const button=chip(column,row.query,()=>{
+     el('question').value=row.query
+     el('bench').open=false
+     el('modes').querySelector('[data-mode=hybrid]').click()
+     el('finder').scrollIntoView({block:'start'})
+    })
+    button.className='case'
+    const rank=m=>{
+     const i=row[m].findIndex(id=>row.gold.includes(id))
+     return i<0?'未入前五':'第 '+(i+1)+' 位'
+    }
+    add(button,'small','向量'+rank('vector')+' · 融合'+rank('hybrid')+'　重新检索 ↗')
+   }
+  }
+  add(box,'small','保存的评测结果 · 图谱版本 '+report.snapshot.slice(0,10)+' · 题集 '+report.suite_sha256.slice(0,10))
+ }catch(e){
+  box.replaceChildren()
+  add(box,'p','评测报告缺失或版本不一致，请重新生成报告。')
+ }
+}
+
 el('reset').click()
 loadAudit().catch(report)
 </script>

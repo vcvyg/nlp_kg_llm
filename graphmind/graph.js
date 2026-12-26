@@ -34,7 +34,7 @@ class GraphView {
     el('currentGraph').disabled = !hasPath && !this.event
     el('currentGraph').textContent = this.event ? '会话事件' : '本轮路径'
     el('wholeGraph').disabled = !this.snapshot
-    this.render(!hasPath && !this.event)
+    this.render(!!turn && !hasPath && !this.event)
   }
 
   render(all) {
@@ -48,8 +48,8 @@ class GraphView {
     el('diagram').replaceChildren()
     el('inspection').replaceChildren()
     el('inspection').hidden = true
-    el('graphPanel').hidden = !t
-    if (!t) return
+    el('graphPanel').hidden = !t && !all
+    if (!t && !all) return
     el('currentGraph').setAttribute('aria-pressed', String(!all))
     el('wholeGraph').setAttribute('aria-pressed', String(all))
     el('graphHeading').textContent = !all && this.event ? '会话事件图' : '知识图谱'
@@ -236,6 +236,10 @@ class GraphView {
     // This view only receives the active evidence path. The snapshot supplies
     // all IDs, names and endpoints; positions never determine a relationship.
     articles.sort((a,b) => a.name.length-b.name.length || a.name.localeCompare(b.name,'zh'))
+    laws.sort((a,b) => {
+      const source=n=>articles.findIndex(x=>graph.links.some(e=>e.left===x.id&&e.right===n.id))
+      return source(a)-source(b)
+    })
     const rank = n => {
       const targets = graph.links.filter(e => e.left === n.id)
       return targets.reduce((sum,e) => sum+articles.findIndex(a => a.id === e.right),0) / (targets.length || 1)
@@ -246,11 +250,11 @@ class GraphView {
     const column = (nodes, x, color, label) => nodes.forEach((node,i) => {
       const y = height/2 + (i-(nodes.length-1)/2)*116
       const selected = direct.has(node.id)
-      const caption = node.kind !== 'Article' || !active.has(node.id)
-        ? label : selected ? '回答依据' : '关联条文'
+      const caption = node.kind==='Law' ? Object.fromEntries(node.properties).category||label
+        : node.kind !== 'Article' || !active.has(node.id) ? label : selected ? '回答依据' : '关联条文'
       const name = Object.fromEntries(node.properties).label || node.name
       const split = name.indexOf('未',2)
-      const cut = split>0 ? split : name.length-4
+      const cut = split>0 ? split : Math.floor(name.length/2)
       const lines = name.length>5 ? [name.slice(0,cut),name.slice(cut)] : [name]
       points.push({node,x,y,caption,lines,color,selected,dim:active.size>0 && !active.has(node.id)})
     })

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 from typing import Protocol
 
-from .events import Contradiction, EventSchema, Extraction, Situation
+from .events import Contradiction, EventSchema, Extraction, Fact, Situation
 from .knowledge import Node
 from .query import Index, Subgraph
 
@@ -15,12 +16,12 @@ EMPTY_GRAPH = Subgraph()
 @dataclass(frozen=True)
 class Hypothesis:
     topic: str
-    conditions: dict[str, bool]
+    conditions: dict[str, bool | str]
 
 
 @dataclass(frozen=True)
 class Observation:
-    facts: dict[str, bool | None]
+    facts: dict[str, Fact]
     stop: str = ""
     conflict: str = ""
     extraction: Extraction | None = None
@@ -36,7 +37,7 @@ class Policy(Protocol):
 
     def parse(self, text: str, pending: str | None, started: bool) -> Observation: ...
 
-    def check(self, facts: dict[str, bool | None]) -> str: ...
+    def check(self, facts: dict[str, Fact]) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,7 @@ class Answer:
 
     message: str
     support_ids: tuple[str, ...]
+    highlights: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,7 +55,7 @@ class Turn:
 
     status: str
     message: str
-    facts: dict[str, bool | None]
+    facts: dict[str, Fact]
     changed: tuple[str, ...] = ()
     hypotheses: tuple[str, ...] = ()
     evidence: tuple[Node, ...] = ()
@@ -61,28 +63,39 @@ class Turn:
     intent: str = ""
     evidence_graph: Subgraph = EMPTY_GRAPH
     support_ids: tuple[str, ...] = ()
+    highlights: tuple[tuple[str, str], ...] = ()
 
 
 class Conversation:
     """Recompute candidates on every turn. No conversation data is sent to the index."""
 
     def __init__(self, index: Index, policy: Policy, max_questions: int = 2):
-        if index.snapshot.domain != policy.domain:
-            raise ValueError("policy and knowledge domain differ")
         self.index = index
+        self.select = getattr(policy, "select", None)
+        self.turn = 0
+        self.max_questions = max_questions
+        self._activate(policy)
+
+    def _activate(self, policy: Policy):
+        if policy.domain != self.index.snapshot.domain:
+            raise ValueError("policy and knowledge domain differ")
         self.policy = policy
-        self.facts: dict[str, bool | None] = {}
+        self.facts: dict[str, Fact] = {}
         self.pending = None
         self.asked: set[str] = set()
-        self.max_questions = max_questions
         self.schema: EventSchema | None = getattr(policy, "event_schema", None)
         if self.schema and self.schema.domain != policy.domain:
             raise ValueError("policy and event domain differ")
         self.situation = Situation(policy.domain)
-        self.turn = 0
 
     def step(self, text: str) -> Turn:
         self.turn += 1
+        if self.select is not None:
+            selected = self.select(text, type(self.policy))
+            if selected is not type(self.policy):
+                # A change of intent starts a new context. Keep original turn IDs
+                # so evidence still points to the correct user message.
+                self._activate(selected())
         obs = self.policy.parse(text, self.pending, bool(self.facts or self.asked))
         self.pending = None
 
@@ -95,6 +108,7 @@ class Conversation:
             topics=(),
             graph=EMPTY_GRAPH,
             support=(),
+            highlights=(),
         ):
             return Turn(
                 status,
@@ -107,6 +121,7 @@ class Conversation:
                 obs.intent,
                 graph,
                 support,
+                highlights,
             )
 
         if obs.stop:
@@ -127,14 +142,24 @@ class Conversation:
             except Contradiction:
                 return result("conflict", "同一条消息里有两种说法，请确认后再说一次。")
 
-        proposed = self.facts | updates
-        conflict = self.policy.check(proposed)
-        if conflict:
-            return result("conflict", conflict)
         changed = tuple(
             k for k, v in updates.items() if k in self.facts and self.facts[k] != v
         )
+        invalidates = getattr(self.policy, "invalidates", {})
+        expired = {
+            child for k in changed for child in invalidates.get(k, ())
+        } - updates.keys()
+        proposed = {k: v for k, v in self.facts.items() if k not in expired} | updates
+        conflict = self.policy.check(proposed)
+        if conflict:
+            return result("conflict", conflict)
+        if expired and self.schema:
+            candidate = self.schema.retire(candidate, expired)
+        validate = getattr(self.policy, "validate_situation", None)
+        if validate and (problem := validate(candidate)):
+            return result("conflict", problem)
         if obs.record_only:
+            self.asked.difference_update(expired)
             self.situation, self.facts = candidate, proposed
             return result("recorded", obs.record_only, changed=changed)
 
@@ -146,7 +171,8 @@ class Conversation:
         if not possible:
             return result("conflict", "描述中的信息有冲突，请核对是否为同一份材料。")
         self.situation, self.facts = candidate, proposed
-        topics = tuple(h.topic for h in possible)
+        self.asked.difference_update(expired)
+        topics = tuple(dict.fromkeys(h.topic for h in possible))
 
         def decision(status, message):
             return result(status, message, changed=changed, topics=topics)
@@ -173,12 +199,13 @@ class Conversation:
                 topics=topics,
                 graph=graph,
                 support=reply.support_ids,
+                highlights=reply.highlights,
             )
 
         # Choose the fact separating the most remaining pairs. Policy order breaks ties.
         def separation(field):
-            values = [h.conditions.get(field) for h in possible]
-            return values.count(True) * values.count(False)
+            counts = Counter(h.conditions[field] for h in possible)
+            return sum(n * (len(possible) - n) for n in counts.values()) // 2
 
         # Ask only about facts applicable to every remaining hypothesis.
         # Never presuppose a contested fact or repeat an explicit unknown.
@@ -203,7 +230,12 @@ class Conversation:
         if not evidence:
             return None
         renderer = getattr(self.policy, "answer", None)
-        if renderer:
+        contextual = getattr(self.policy, "reply", None)
+        if contextual:
+            reply = contextual(topic, evidence, self.facts.copy())
+            if not isinstance(reply, Answer) or not reply.support_ids:
+                return None
+        elif renderer:
             reply = renderer(topic, evidence)
         else:
             reply = "\n".join(n.description or n.name for n in evidence)
@@ -212,6 +244,14 @@ class Conversation:
         # Preserve text-only adapters. They can opt into precise attribution.
         if isinstance(reply, str):
             return Answer(reply, () if renderer else tuple(n.id for n in evidence))
-        if not reply.message or not set(reply.support_ids) <= {n.id for n in evidence}:
+        bodies = {n.id: n.description for n in evidence}
+        if not reply.message or not set(reply.support_ids) <= bodies.keys():
+            return None
+        if any(
+            node_id not in reply.support_ids
+            or not excerpt.strip()
+            or excerpt not in bodies[node_id]
+            for node_id, excerpt in reply.highlights
+        ):
             return None
         return reply

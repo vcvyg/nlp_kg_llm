@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from graphmind.dialogue import Answer, Hypothesis
-from graphmind.knowledge import Node
+from graphmind.knowledge import Node, Source
 
 from .labor_corpus import dataset
 from .labor_events import SCHEMA, observe
@@ -39,6 +39,12 @@ class ContractPolicy:
     domain = "labor_rights"
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)
+    labels: ClassVar = {"signed": "双方是否签过", "received": "是否拿到文本"}
+    choices: ClassVar = {
+        "signed": ("我没签合同", "签过", "签过，但公司没给我一份", "不清楚"),
+        "received": ("我拿到了", "公司没给我一份", "不知道"),
+        "done": ("不对，签过，但公司没给我一份", "签过，我拿到了"),
+    }
     questions: ClassVar[dict[str, str]] = {
         "signed": "你和公司都在这份劳动合同上签过字或盖过章吗？",
         "received": "签完以后，你拿到自己那份合同了吗？",
@@ -59,11 +65,19 @@ class ContractPolicy:
                 node.kind == "Article"
                 and node.name == article
                 and node.description == PASSAGES[article]
-                and len(node.sources) == 1
-                and node.sources[0].version == "2012-12-28"
+                and node.sources
+                == (
+                    Source(
+                        "https://wb.flk.npc.gov.cn/flfg/PDF/7a4f1598675045e49911c6c87225b65d.pdf",
+                        "2012-12-28",
+                        "《中华人民共和国劳动合同法》"
+                        + article.removeprefix("劳动合同法"),
+                    ),
+                )
                 and dict(node.properties).get("document_id") == "contract"
             ):
-                return Answer(reply, (node.id,))
+                excerpt = node.description.split(" ")[1]
+                return Answer(reply, (node.id,), ((node.id, excerpt),))
         return None
 
     @staticmethod

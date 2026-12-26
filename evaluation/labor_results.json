@@ -1,0 +1,1213 @@
+{
+  "scope": "人工构造的中文条文检索探索集，无真实咨询记录。按原文选择能直接回答问题的目标条文，多个目标命中任一条即可。标注未穷尽所有相关法条。引条题单列，域外题只考察空召回。",
+  "scoring": "主指标只看自然问句。正例按首个目标排名计分，未命中计零。精确条号共用定位规则。域外空召回率按无候选的问题占比计算。",
+  "suite_version": 1,
+  "suite_sha256": "e056c5599fc8b4835ccba955c5b14400bac995d480717435c94ea300b63f0631",
+  "snapshot": "9e52a7f5ce5f5e28a2bf4fead408b40c949350326e14beefcb36aeb14e448710",
+  "inputs_sha256": {
+    "graphmind/retrieval.py": "1d1288e29236edbe33a0e42b4164d99f24ccdb93213b10336b4b1e2239fab7b3",
+    "graphmind/domains/labor_search.py": "fefa5f9252cadddd300b98b14aeaa792d76910799bfdac9219bfb584830aaaf5",
+    "data/labor_rights/topics.json": "25a71ad9cc467e9b244377d81d92eaf8f2dbc9d510874e318a9cdae2bb44569a",
+    "evaluation/labor_retrieval.py": "6020eaa98091bb659bafe5c4f37f4e269da7381597f2c204f72be89535f33d5d"
+  },
+  "limit": 5,
+  "scores": {
+    "natural": {
+      "graph": {
+        "n": 36,
+        "hits@1": 0.305556,
+        "hits@3": 0.527778,
+        "mrr@5": 0.440741
+      },
+      "vector": {
+        "n": 36,
+        "hits@1": 0.5,
+        "hits@3": 0.777778,
+        "mrr@5": 0.625926
+      },
+      "hybrid": {
+        "n": 36,
+        "hits@1": 0.5,
+        "hits@3": 0.75,
+        "mrr@5": 0.614352
+      }
+    },
+    "citation": {
+      "graph": {
+        "n": 4,
+        "hits@1": 1.0,
+        "hits@3": 1.0,
+        "mrr@5": 1.0
+      },
+      "vector": {
+        "n": 4,
+        "hits@1": 1.0,
+        "hits@3": 1.0,
+        "mrr@5": 1.0
+      },
+      "hybrid": {
+        "n": 4,
+        "hits@1": 1.0,
+        "hits@3": 1.0,
+        "mrr@5": 1.0
+      }
+    },
+    "out_of_domain": {
+      "graph": {
+        "n": 8,
+        "empty_count": 8,
+        "empty_rate": 1.0
+      },
+      "vector": {
+        "n": 8,
+        "empty_count": 8,
+        "empty_rate": 1.0
+      },
+      "hybrid": {
+        "n": 8,
+        "empty_count": 8,
+        "empty_rate": 1.0
+      }
+    }
+  },
+  "top1_errors": {
+    "graph": [
+      "C1",
+      "C2",
+      "C3",
+      "C5",
+      "L2",
+      "L3",
+      "L4",
+      "L5",
+      "I2",
+      "I3",
+      "O2",
+      "O3",
+      "O4",
+      "O5",
+      "W1",
+      "W2",
+      "W3",
+      "W4",
+      "D4",
+      "D5",
+      "S1",
+      "S3",
+      "S4",
+      "A1",
+      "A4"
+    ],
+    "vector": [
+      "C1",
+      "C4",
+      "C5",
+      "L2",
+      "L3",
+      "I2",
+      "O2",
+      "O3",
+      "O5",
+      "W1",
+      "D1",
+      "D2",
+      "D3",
+      "S2",
+      "S3",
+      "A1",
+      "A2",
+      "A3"
+    ],
+    "hybrid": [
+      "C1",
+      "C5",
+      "L2",
+      "L3",
+      "L4",
+      "I2",
+      "O2",
+      "O3",
+      "O5",
+      "W1",
+      "W2",
+      "W3",
+      "D5",
+      "S1",
+      "S3",
+      "S4",
+      "A1",
+      "A4"
+    ]
+  },
+  "rankings": [
+    {
+      "id": "C1",
+      "split": "natural",
+      "topic": "入职",
+      "query": "人事说进厂得先把身份证原件押在公司，这能行吗？",
+      "gold": [
+        "contract:9"
+      ],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "C2",
+      "split": "natural",
+      "topic": "入职",
+      "query": "我已经到岗二十天了，最晚什么时候要签书面劳动合同？",
+      "gold": [
+        "contract:10"
+      ],
+      "graph": [],
+      "vector": [
+        "contract:10",
+        "implementation:6",
+        "spc2:9",
+        "implementation:7",
+        "spc2:8"
+      ],
+      "hybrid": [
+        "contract:10",
+        "implementation:6",
+        "spc2:9",
+        "implementation:7",
+        "spc2:8"
+      ]
+    },
+    {
+      "id": "C3",
+      "split": "natural",
+      "topic": "入职",
+      "query": "我和公司都在劳动合同上签了字，我自己是不是也该留一份？",
+      "gold": [
+        "contract:16"
+      ],
+      "graph": [],
+      "vector": [
+        "contract:16",
+        "implementation:13",
+        "labor:22",
+        "contract:35",
+        "contract:36"
+      ],
+      "hybrid": [
+        "contract:16",
+        "implementation:13",
+        "labor:22",
+        "contract:35",
+        "contract:36"
+      ]
+    },
+    {
+      "id": "C4",
+      "split": "natural",
+      "topic": "入职",
+      "query": "劳动合同签两年，试用期最多能定几个月？",
+      "gold": [
+        "contract:19"
+      ],
+      "graph": [
+        "contract:19"
+      ],
+      "vector": [
+        "labor:21",
+        "contract:19",
+        "contract:21",
+        "contract:70",
+        "contract:83"
+      ],
+      "hybrid": [
+        "contract:19",
+        "labor:21",
+        "contract:21",
+        "contract:70",
+        "contract:83"
+      ]
+    },
+    {
+      "id": "C5",
+      "split": "natural",
+      "topic": "入职",
+      "query": "公司能证明是员工自己故意不签书面劳动合同，法院还会支持双倍工资吗？",
+      "gold": [
+        "spc2:7"
+      ],
+      "graph": [
+        "contract:82",
+        "implementation:6",
+        "implementation:7",
+        "spc2:6",
+        "spc2:7"
+      ],
+      "vector": [
+        "spc2:9",
+        "contract:10",
+        "spc2:6",
+        "implementation:6",
+        "spc2:7"
+      ],
+      "hybrid": [
+        "implementation:6",
+        "spc2:6",
+        "implementation:7",
+        "contract:10",
+        "spc2:7"
+      ]
+    },
+    {
+      "id": "L1",
+      "split": "natural",
+      "topic": "年假",
+      "query": "带薪年休假期间的收入跟正常上班一样吗？",
+      "gold": [
+        "leave:2"
+      ],
+      "graph": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5"
+      ],
+      "vector": [
+        "leave:2",
+        "labor:45",
+        "leave:8",
+        "leave:10",
+        "leave:3"
+      ],
+      "hybrid": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5",
+        "labor:45"
+      ]
+    },
+    {
+      "id": "L2",
+      "split": "natural",
+      "topic": "年假",
+      "query": "算上以前几家单位我一共工作了十二年，年假通常是几天？",
+      "gold": [
+        "leave:3"
+      ],
+      "graph": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5"
+      ],
+      "vector": [],
+      "hybrid": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5"
+      ]
+    },
+    {
+      "id": "L3",
+      "split": "natural",
+      "topic": "年假",
+      "query": "年休假中间碰上法定节假日，那几天也要从我的假期里扣吗？",
+      "gold": [
+        "leave:3"
+      ],
+      "graph": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5",
+        "holidays:2"
+      ],
+      "vector": [
+        "holidays:7",
+        "wages:14",
+        "leave:3",
+        "leave:2",
+        "leave:8"
+      ],
+      "hybrid": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5",
+        "holidays:2"
+      ]
+    },
+    {
+      "id": "L4",
+      "split": "natural",
+      "topic": "年假",
+      "query": "我累计工龄六年，今年请了两个半月病假，还能休当年的年假吗？",
+      "gold": [
+        "leave:4"
+      ],
+      "graph": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5"
+      ],
+      "vector": [
+        "leave:4",
+        "leave:3"
+      ],
+      "hybrid": [
+        "leave:3",
+        "leave:4",
+        "leave:2",
+        "leave:5"
+      ]
+    },
+    {
+      "id": "L5",
+      "split": "natural",
+      "topic": "年假",
+      "query": "单位确实忙，我也同意今年不休了，应休未休的年假工资怎么算？",
+      "gold": [
+        "leave:5"
+      ],
+      "graph": [
+        "leave:2",
+        "leave:3",
+        "leave:4",
+        "leave:5"
+      ],
+      "vector": [
+        "leave:5"
+      ],
+      "hybrid": [
+        "leave:5",
+        "leave:2",
+        "leave:3",
+        "leave:4"
+      ]
+    },
+    {
+      "id": "I1",
+      "split": "natural",
+      "topic": "工伤",
+      "query": "上班路上发生交通事故，我只负次要责任，这种情况能认定工伤吗？",
+      "gold": [
+        "injury:14"
+      ],
+      "graph": [
+        "injury:14",
+        "spc3:6",
+        "injury:15",
+        "injury:16"
+      ],
+      "vector": [
+        "injury:14"
+      ],
+      "hybrid": [
+        "injury:14",
+        "spc3:6",
+        "injury:15",
+        "injury:16"
+      ]
+    },
+    {
+      "id": "I2",
+      "split": "natural",
+      "topic": "工伤",
+      "query": "厂里一直没替我报工伤，我家人最迟什么时候能替我申请认定？",
+      "gold": [
+        "injury:17"
+      ],
+      "graph": [
+        "injury:14",
+        "injury:15",
+        "injury:16"
+      ],
+      "vector": [],
+      "hybrid": [
+        "injury:14",
+        "injury:15",
+        "injury:16"
+      ]
+    },
+    {
+      "id": "I3",
+      "split": "natural",
+      "topic": "工伤",
+      "query": "申请工伤认定除了医院的诊断证明还得交哪些材料？",
+      "gold": [
+        "injury:18"
+      ],
+      "graph": [
+        "injury:17",
+        "injury:18",
+        "injury:20",
+        "spc3:7"
+      ],
+      "vector": [
+        "injury:18",
+        "injury:57",
+        "injury:55",
+        "injury:20",
+        "injury:19"
+      ],
+      "hybrid": [
+        "injury:18",
+        "injury:17",
+        "injury:20",
+        "spc3:7",
+        "injury:57"
+      ]
+    },
+    {
+      "id": "I4",
+      "split": "natural",
+      "topic": "工伤",
+      "query": "因工受伤在家治疗，停工留薪期的工资和福利谁给？",
+      "gold": [
+        "injury:33"
+      ],
+      "graph": [
+        "injury:33"
+      ],
+      "vector": [
+        "injury:33",
+        "pension:21",
+        "injury:39"
+      ],
+      "hybrid": [
+        "injury:33",
+        "pension:21",
+        "injury:39"
+      ]
+    },
+    {
+      "id": "O1",
+      "split": "natural",
+      "topic": "加班",
+      "query": "休息日被安排上班，公司不能安排补休，加班费最低给几倍？",
+      "gold": [
+        "labor:44"
+      ],
+      "graph": [
+        "labor:44",
+        "contract:31",
+        "spc1:42"
+      ],
+      "vector": [
+        "labor:44",
+        "contract:31",
+        "hours:7",
+        "contract:85"
+      ],
+      "hybrid": [
+        "labor:44",
+        "contract:31",
+        "spc1:42",
+        "hours:7",
+        "contract:85"
+      ]
+    },
+    {
+      "id": "O2",
+      "split": "natural",
+      "topic": "加班",
+      "query": "法定休假日公司让我值正常班，当天工资按什么比例算？",
+      "gold": [
+        "labor:44"
+      ],
+      "graph": [],
+      "vector": [
+        "labor:51",
+        "leave:3",
+        "labor:44"
+      ],
+      "hybrid": [
+        "labor:51",
+        "leave:3",
+        "labor:44"
+      ]
+    },
+    {
+      "id": "O3",
+      "split": "natural",
+      "topic": "加班",
+      "query": "就算员工同意，平时一个月延长工作时间的上限是多少小时？",
+      "gold": [
+        "labor:41"
+      ],
+      "graph": [
+        "labor:36",
+        "labor:38",
+        "hours:3",
+        "labor:41",
+        "contract:31"
+      ],
+      "vector": [
+        "hours:6",
+        "labor:41",
+        "hours:3",
+        "hours:4",
+        "labor:90"
+      ],
+      "hybrid": [
+        "labor:36",
+        "hours:3",
+        "labor:41",
+        "labor:38",
+        "contract:31"
+      ]
+    },
+    {
+      "id": "O4",
+      "split": "natural",
+      "topic": "加班",
+      "query": "老板把每天的任务定得根本完不成，变相强迫我们加班，有规定管吗？",
+      "gold": [
+        "contract:31"
+      ],
+      "graph": [
+        "labor:44",
+        "contract:31",
+        "spc1:42"
+      ],
+      "vector": [
+        "contract:31"
+      ],
+      "hybrid": [
+        "contract:31",
+        "labor:44",
+        "spc1:42"
+      ]
+    },
+    {
+      "id": "O5",
+      "split": "natural",
+      "topic": "加班",
+      "query": "我要讨加班费，可打卡记录在公司手里，谁该证明我确实加了班？",
+      "gold": [
+        "spc1:42"
+      ],
+      "graph": [
+        "labor:44",
+        "contract:31",
+        "spc1:42"
+      ],
+      "vector": [
+        "contract:31",
+        "spc1:42",
+        "contract:85"
+      ],
+      "hybrid": [
+        "contract:31",
+        "spc1:42",
+        "labor:44",
+        "contract:85"
+      ]
+    },
+    {
+      "id": "W1",
+      "split": "natural",
+      "topic": "工资",
+      "query": "老板想拿店里的货抵工资，工资是不是得按月给钱？",
+      "gold": [
+        "labor:50"
+      ],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "W2",
+      "split": "natural",
+      "topic": "工资",
+      "query": "我做的是非全日制小时工，老板最长能隔多久结一次工资？",
+      "gold": [
+        "contract:72"
+      ],
+      "graph": [
+        "contract:68",
+        "contract:69",
+        "contract:71",
+        "contract:72"
+      ],
+      "vector": [
+        "contract:72",
+        "contract:70",
+        "contract:69",
+        "implementation:30",
+        "contract:68"
+      ],
+      "hybrid": [
+        "contract:68",
+        "contract:69",
+        "contract:72",
+        "contract:71",
+        "contract:70"
+      ]
+    },
+    {
+      "id": "W3",
+      "split": "natural",
+      "topic": "工资",
+      "query": "没签书面合同要付二倍工资，如果有一段不满一个月，那部分怎么算？",
+      "gold": [
+        "spc2:6"
+      ],
+      "graph": [
+        "contract:82",
+        "implementation:6",
+        "implementation:7",
+        "spc2:6",
+        "spc2:7"
+      ],
+      "vector": [
+        "spc2:6",
+        "contract:82",
+        "implementation:6",
+        "spc2:7",
+        "implementation:7"
+      ],
+      "hybrid": [
+        "contract:82",
+        "implementation:6",
+        "spc2:6",
+        "implementation:7",
+        "spc2:7"
+      ]
+    },
+    {
+      "id": "W4",
+      "split": "natural",
+      "topic": "工资",
+      "query": "公司拖欠工资，劳动合同法有没有说能不能向当地法院申请支付令？",
+      "gold": [
+        "contract:30"
+      ],
+      "graph": [
+        "labor:50",
+        "contract:30",
+        "arb:27"
+      ],
+      "vector": [
+        "contract:30",
+        "union:44",
+        "arb:16",
+        "spc1:13",
+        "wages:50"
+      ],
+      "hybrid": [
+        "contract:30",
+        "labor:50",
+        "arb:27",
+        "union:44",
+        "arb:16"
+      ]
+    },
+    {
+      "id": "D1",
+      "split": "natural",
+      "topic": "离职",
+      "query": "试用期被辞退，公司需要告诉我具体理由吗？",
+      "gold": [
+        "contract:21"
+      ],
+      "graph": [
+        "contract:21",
+        "contract:37",
+        "contract:39",
+        "contract:40",
+        "contract:42"
+      ],
+      "vector": [
+        "labor:21",
+        "contract:21",
+        "contract:83",
+        "contract:70",
+        "contract:19"
+      ],
+      "hybrid": [
+        "contract:21",
+        "contract:37",
+        "contract:39",
+        "contract:40",
+        "contract:42"
+      ]
+    },
+    {
+      "id": "D2",
+      "split": "natural",
+      "topic": "离职",
+      "query": "还没转正，试用期想辞职要提前几天通知单位？",
+      "gold": [
+        "contract:37"
+      ],
+      "graph": [
+        "contract:37"
+      ],
+      "vector": [
+        "labor:21",
+        "contract:37",
+        "contract:83",
+        "contract:21",
+        "contract:70"
+      ],
+      "hybrid": [
+        "contract:37",
+        "labor:21",
+        "contract:83",
+        "contract:21",
+        "contract:70"
+      ]
+    },
+    {
+      "id": "D3",
+      "split": "natural",
+      "topic": "离职",
+      "query": "我转正后想正常辞职，书面通知单位得提前多久？",
+      "gold": [
+        "contract:37",
+        "labor:31"
+      ],
+      "graph": [
+        "contract:37"
+      ],
+      "vector": [
+        "implementation:5",
+        "arb:32",
+        "arb:36",
+        "contract:43"
+      ],
+      "hybrid": [
+        "contract:37",
+        "implementation:5",
+        "arb:32",
+        "arb:36",
+        "contract:43"
+      ]
+    },
+    {
+      "id": "D4",
+      "split": "natural",
+      "topic": "离职",
+      "query": "该给经济补偿的情况下，在公司干了八个月按几个月工资补？",
+      "gold": [
+        "contract:47"
+      ],
+      "graph": [
+        "contract:46",
+        "contract:47"
+      ],
+      "vector": [
+        "contract:47",
+        "implementation:27",
+        "implementation:20",
+        "labor:91",
+        "implementation:10"
+      ],
+      "hybrid": [
+        "contract:47",
+        "contract:46",
+        "implementation:27",
+        "implementation:20",
+        "labor:91"
+      ]
+    },
+    {
+      "id": "D5",
+      "split": "natural",
+      "topic": "离职",
+      "query": "解除劳动合同后，原单位多久内要办好档案和社保关系转移？",
+      "gold": [
+        "contract:50"
+      ],
+      "graph": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ],
+      "vector": [
+        "contract:50",
+        "contract:36",
+        "pension:17",
+        "contract:21",
+        "contract:37"
+      ],
+      "hybrid": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ]
+    },
+    {
+      "id": "S1",
+      "split": "natural",
+      "topic": "社保",
+      "query": "领工资时公司扣了我一笔工伤保险费，职工自己也要缴这笔钱吗？",
+      "gold": [
+        "insurance:33",
+        "injury:10"
+      ],
+      "graph": [
+        "injury:14",
+        "injury:15",
+        "injury:16"
+      ],
+      "vector": [
+        "insurance:33",
+        "injury:3",
+        "injury:7",
+        "injury:10",
+        "injury:51"
+      ],
+      "hybrid": [
+        "injury:14",
+        "injury:15",
+        "injury:16",
+        "insurance:33",
+        "injury:3"
+      ]
+    },
+    {
+      "id": "S2",
+      "split": "natural",
+      "topic": "社保",
+      "query": "入职后公司最迟多久要为我办理社会保险登记？",
+      "gold": [
+        "insurance:58"
+      ],
+      "graph": [
+        "insurance:58",
+        "pension:6",
+        "pension:7"
+      ],
+      "vector": [
+        "fee:8",
+        "pension:6",
+        "insurance:58",
+        "fee:7",
+        "insurance:8"
+      ],
+      "hybrid": [
+        "insurance:58",
+        "pension:6",
+        "pension:7",
+        "fee:8",
+        "fee:7"
+      ]
+    },
+    {
+      "id": "S3",
+      "split": "natural",
+      "topic": "社保",
+      "query": "公司从工资里代扣社保费，每月有义务把缴费明细告诉我吗？",
+      "gold": [
+        "insurance:60"
+      ],
+      "graph": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ],
+      "vector": [
+        "union:40"
+      ],
+      "hybrid": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ]
+    },
+    {
+      "id": "S4",
+      "split": "natural",
+      "topic": "社保",
+      "query": "我签过自愿放弃缴纳社保的承诺书，法院会认这个约定有效吗？",
+      "gold": [
+        "spc2:19"
+      ],
+      "graph": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ],
+      "vector": [
+        "spc2:19"
+      ],
+      "hybrid": [
+        "insurance:10",
+        "insurance:23",
+        "insurance:33",
+        "insurance:44",
+        "insurance:53"
+      ]
+    },
+    {
+      "id": "A1",
+      "split": "natural",
+      "topic": "仲裁",
+      "query": "我在长沙上班，公司注册在武汉，双方都在各自所在地申请劳动仲裁，归哪边管？",
+      "gold": [
+        "arb:21"
+      ],
+      "graph": [
+        "arb:2",
+        "arb:5"
+      ],
+      "vector": [
+        "spc3:2",
+        "arb:41",
+        "arb:12"
+      ],
+      "hybrid": [
+        "arb:2",
+        "arb:5",
+        "spc3:2",
+        "arb:41",
+        "arb:12"
+      ]
+    },
+    {
+      "id": "A2",
+      "split": "natural",
+      "topic": "仲裁",
+      "query": "已经离职了，追讨以前欠的工资，申请劳动仲裁的时效从哪天算？",
+      "gold": [
+        "arb:27"
+      ],
+      "graph": [
+        "arb:27",
+        "spc2:20",
+        "arb:2",
+        "arb:5"
+      ],
+      "vector": [
+        "spc3:2",
+        "arb:27",
+        "arb:41"
+      ],
+      "hybrid": [
+        "arb:27",
+        "spc2:20",
+        "arb:2",
+        "arb:5",
+        "spc3:2"
+      ]
+    },
+    {
+      "id": "A3",
+      "split": "natural",
+      "topic": "仲裁",
+      "query": "我确实写不了仲裁申请书，申请劳动仲裁能口头说吗？",
+      "gold": [
+        "arb:28"
+      ],
+      "graph": [
+        "arb:28",
+        "arb:2",
+        "arb:5"
+      ],
+      "vector": [
+        "arb:41",
+        "arb:30",
+        "arb:28",
+        "spc3:2",
+        "arb:12"
+      ],
+      "hybrid": [
+        "arb:28",
+        "arb:2",
+        "arb:5",
+        "arb:41",
+        "arb:30"
+      ]
+    },
+    {
+      "id": "A4",
+      "split": "natural",
+      "topic": "仲裁",
+      "query": "劳动仲裁受理之后多久要出裁决，案情复杂还能延长几天？",
+      "gold": [
+        "arb:43"
+      ],
+      "graph": [
+        "arb:2",
+        "arb:5"
+      ],
+      "vector": [
+        "arb:43",
+        "spc1:8",
+        "spc3:2"
+      ],
+      "hybrid": [
+        "arb:2",
+        "arb:5",
+        "arb:43",
+        "spc1:8",
+        "spc3:2"
+      ]
+    },
+    {
+      "id": "P1",
+      "split": "citation",
+      "topic": "引条",
+      "query": "中华人民共和国劳动法第十条",
+      "gold": [
+        "labor:10"
+      ],
+      "graph": [
+        "labor:10"
+      ],
+      "vector": [
+        "labor:10"
+      ],
+      "hybrid": [
+        "labor:10"
+      ]
+    },
+    {
+      "id": "P2",
+      "split": "citation",
+      "topic": "引条",
+      "query": "劳动合同法第10条",
+      "gold": [
+        "contract:10"
+      ],
+      "graph": [
+        "contract:10"
+      ],
+      "vector": [
+        "contract:10"
+      ],
+      "hybrid": [
+        "contract:10"
+      ]
+    },
+    {
+      "id": "P3",
+      "split": "citation",
+      "topic": "引条",
+      "query": "《工伤保险条例》第十七条",
+      "gold": [
+        "injury:17"
+      ],
+      "graph": [
+        "injury:17"
+      ],
+      "vector": [
+        "injury:17"
+      ],
+      "hybrid": [
+        "injury:17"
+      ]
+    },
+    {
+      "id": "P4",
+      "split": "citation",
+      "topic": "引条",
+      "query": "劳动争议调解仲裁法第27条",
+      "gold": [
+        "arb:27"
+      ],
+      "graph": [
+        "arb:27"
+      ],
+      "vector": [
+        "arb:27"
+      ],
+      "hybrid": [
+        "arb:27"
+      ]
+    },
+    {
+      "id": "N1",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "退租了房东不给退押金，我该怎么办？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N2",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "房屋买卖合同签完以后，过户要带什么证件？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N3",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "我们两家公司有一笔货款纠纷，能不能申请商事仲裁？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N4",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "我开车出去旅游撞了护栏，怎么向车险公司报案？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N5",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "国庆假期去武汉玩，哪些景点要提前预约？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N6",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "两个人离婚后，孩子的抚养费应该怎么算？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N7",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "用手机怎么调整照片的白平衡？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    },
+    {
+      "id": "N8",
+      "split": "out_of_domain",
+      "topic": "域外",
+      "query": "怎么用面包机做全麦吐司？",
+      "gold": [],
+      "graph": [],
+      "vector": [],
+      "hybrid": []
+    }
+  ]
+}
