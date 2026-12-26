@@ -2,17 +2,17 @@
 
 import argparse
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from .dialogue import Conversation
-from .domains import LOADERS
-from .domains.labor_rights import ContractPolicy
+from .domains import LOADERS, POLICIES
 from .knowledge import build
 from .query import Index
 
 
 def chat(index, texts):
-    session = Conversation(index, ContractPolicy())
+    session = Conversation(index, POLICIES[index.snapshot.domain]())
     print("劳动合同文本 · 仅供核对条文，不判断个案。")
     for text in texts:
         result = session.step(text)
@@ -35,6 +35,11 @@ def main():
     query.add_argument("--domain", choices=LOADERS, default="nlp")
     talk = commands.add_parser("chat", help="每个参数代表一轮劳动合同陈述")
     talk.add_argument("messages", nargs="+")
+    analyze = commands.add_parser(
+        "analyze", help="按轮重放，输出当前 5W1H 事件、条件与依据"
+    )
+    analyze.add_argument("--domain", choices=POLICIES, default="labor_rights")
+    analyze.add_argument("messages", nargs="+")
     commands.add_parser("demo", help="演示跨领域构建、追问与更正")
     serve = commands.add_parser("serve", help="启动本机演示页，需要 fastapi 和 uvicorn")
     serve.add_argument("--port", type=int, default=8013)
@@ -63,7 +68,12 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
-    if args.command == "audit":
+    if args.command == "analyze":
+        session = Conversation(Index(snapshot), POLICIES[args.domain]())
+        for message in args.messages:
+            turn = session.step(message)
+        print(json.dumps(asdict(turn), ensure_ascii=False, indent=2))
+    elif args.command == "audit":
         print(snapshot.domain, snapshot.version)
         print(json.dumps(snapshot.stats, ensure_ascii=False, indent=2))
         for issue in snapshot.issues:

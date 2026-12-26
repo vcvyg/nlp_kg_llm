@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from .events import Contradiction, EventSchema, Extraction, Situation
 from .knowledge import Node
 from .query import Index
 
@@ -20,6 +21,9 @@ class Observation:
     facts: dict[str, bool | None]
     stop: str = ""
     conflict: str = ""
+    extraction: Extraction | None = None
+    intent: str = ""
+    record_only: str = ""
 
 
 class Policy(Protocol):
@@ -41,6 +45,8 @@ class Turn:
     changed: tuple[str, ...] = ()
     hypotheses: tuple[str, ...] = ()
     evidence: tuple[Node, ...] = ()
+    situation: Situation | None = None
+    intent: str = ""
 
 
 class Conversation:
@@ -55,43 +61,79 @@ class Conversation:
         self.pending = None
         self.asked: set[str] = set()
         self.max_questions = max_questions
+        self.schema: EventSchema | None = getattr(policy, "event_schema", None)
+        if self.schema and self.schema.domain != policy.domain:
+            raise ValueError("policy and event domain differ")
+        self.situation = Situation(policy.domain)
+        self.turn = 0
 
     def step(self, text: str) -> Turn:
-        obs = self.policy.parse(
-            text.strip(), self.pending, bool(self.facts or self.asked)
-        )
-        if obs.stop:
-            self.pending = None
-            return Turn("out_of_scope", obs.stop, self.facts.copy())
-        conflict = obs.conflict or self.policy.check(self.facts | obs.facts)
-        if conflict:
-            self.pending = None
-            return Turn("conflict", conflict, self.facts.copy())
-        changed = tuple(
-            k for k, v in obs.facts.items() if k in self.facts and self.facts[k] != v
-        )
-        self.facts.update(obs.facts)
+        self.turn += 1
+        obs = self.policy.parse(text, self.pending, bool(self.facts or self.asked))
         self.pending = None
+
+        def result(status, message, evidence=(), *, changed=(), topics=()):
+            return Turn(
+                status,
+                message,
+                self.facts.copy(),
+                changed,
+                topics,
+                evidence,
+                self.situation,
+                obs.intent,
+            )
+
+        if obs.stop:
+            return result("out_of_scope", obs.stop)
+        if obs.conflict:
+            return result("conflict", obs.conflict)
+
+        candidate, updates = self.situation, obs.facts
+        if self.schema and updates:
+            raise ValueError("event policies must derive conditions from events")
+        if obs.extraction is not None:
+            if self.schema is None:
+                raise ValueError("event observations require a schema")
+            try:
+                candidate, updates = self.schema.apply(
+                    self.situation, obs.extraction, text, self.turn
+                )
+            except Contradiction:
+                return result("conflict", "同一条消息里有两种说法，请确认后再说一次。")
+
+        proposed = self.facts | updates
+        conflict = self.policy.check(proposed)
+        if conflict:
+            return result("conflict", conflict)
+        changed = tuple(
+            k for k, v in updates.items() if k in self.facts and self.facts[k] != v
+        )
+        if obs.record_only:
+            self.situation, self.facts = candidate, proposed
+            return result("recorded", obs.record_only, changed=changed)
+
         possible = [
             h
             for h in self.policy.hypotheses
-            if all(self.facts.get(k) in (None, v) for k, v in h.conditions.items())
+            if all(proposed.get(k) in (None, v) for k, v in h.conditions.items())
         ]
-        topics = tuple(h.topic for h in possible)
-
-        def result(status, message, evidence=()):
-            return Turn(status, message, self.facts.copy(), changed, topics, evidence)
-
         if not possible:
             return result("conflict", "描述中的信息有冲突，请核对是否为同一份材料。")
+        self.situation, self.facts = candidate, proposed
+        topics = tuple(h.topic for h in possible)
+
+        def decision(status, message, evidence=()):
+            return result(status, message, evidence, changed=changed, topics=topics)
+
         unknown = {
             k for h in possible for k in h.conditions if self.facts.get(k) is None
         }
         if not unknown and len(possible) == 1:
             evidence = self.index.references(topics[0], self.policy.predicate)
             if not evidence:
-                return result("missing_evidence", "没有可核对的依据，暂不生成结论。")
-            return result(
+                return decision("missing_evidence", "没有可核对的依据，暂不生成结论。")
+            return decision(
                 "references", f"可查阅与「{topics[0]}」相关的资料。", evidence
             )
 
@@ -113,8 +155,8 @@ class Conversation:
         if choices and len(self.asked) < self.max_questions:
             self.pending = max(choices, key=separation)
             self.asked.add(self.pending)
-            return result("clarify", self.policy.questions[self.pending])
-        return result(
+            return decision("clarify", self.policy.questions[self.pending])
+        return decision(
             "uncertain",
             "现有信息不足以区分这些情形，暂不选择依据。可以直接补充或更正事实。",
         )

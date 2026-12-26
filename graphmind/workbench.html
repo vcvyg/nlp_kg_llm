@@ -50,7 +50,20 @@ form+small{display:block;margin-top:10px}
 .metric{font-size:29px;font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
 .edge{border:0;border-radius:0;border-bottom:1px solid var(--line);width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;text-align:left;overflow-wrap:anywhere}
 .edge span{font:12px monospace;color:var(--soft)}
-#results{overflow-wrap:anywhere}
+#results,#timeline{overflow-wrap:anywhere}
+#scenarios{margin-bottom:-9px}
+#timeline h3{font-size:16px}
+.event{position:relative;margin:17px 0 0 5px;padding:0 0 5px 17px;border-left:1px solid #bfd8cf}
+.event:before{position:absolute;top:9px;left:-5px;content:"";background:var(--green);width:9px;height:9px;border-radius:50%}
+.event dl{display:grid;grid-template-columns:4.4em 1fr;gap:4px 10px;font-size:14px;margin:9px 0}
+.event dt{color:var(--soft)}
+.event dd{margin:0}
+.quote{text-align:left;color:var(--green);font-size:13px;border:none;padding:3px 0}
+details{font-size:13px;margin-top:12px;color:var(--soft)}
+summary{cursor:pointer}
+mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
+.speech{white-space:pre-wrap}
+.connect{margin:5px 0 0 21px;font-size:13px;color:var(--green)}
 [hidden]{display:none!important}
 @media(max-width:780px){
  header{flex-wrap:wrap;padding:14px 0;gap:12px}
@@ -78,22 +91,31 @@ form+small{display:block;margin-top:10px}
 </header>
 <main>
  <section id="labor">
-  <h1>没拿到合同，先问哪一句？</h1>
-  <p class="muted">“手上没有合同”可能指从没签过，也可能指签完没拿到。试着补充一句，看看依据怎么变。</p>
+  <h1>一句话里，发生了几件事？</h1>
+  <p class="muted">选一个例子开始新对话。对照原话看事件、时间和参与人，试着补充或更正一句。</p>
+  <div class="tools" id="scenarios" aria-label="切换示例并开始新对话">
+   <button id="contract">合同去向</button><button id="notice">到岗通知</button>
+   <button id="multiple">多事件与更正</button><button id="blank">自己输入</button>
+  </div>
   <div class="grid">
    <article>
     <div class="row"><h2>情境对话</h2><button id="reset">重新开始</button></div>
     <div id="thread" role="log" aria-label="对话记录"></div>
     <div id="choices" class="tools"></div>
-    <form id="talk"><input id="text" maxlength="300" required placeholder="说说这份合同的情况…" aria-label="补充事实"><button class="primary">发送</button></form>
+    <form id="talk"><input id="text" maxlength="300" required placeholder="说说发生了什么…" aria-label="补充事实"><button class="primary">发送</button></form>
     <small>本机规则演示 · 最多 8 轮 · 请勿输入个人信息</small>
+    <section id="timeline" class="block" aria-live="polite"></section>
    </article>
    <aside aria-live="polite">
     <div class="row"><h2>本轮判断</h2><span id="status" class="tag"></span></div>
+    <p id="intent" class="muted"></p>
+    <div id="eventFocus"></div>
+    <div id="contractFocus">
     <div class="block" id="facts"></div>
     <div class="block"><h3>当前候选情形</h3><div id="topics" class="tools"></div></div>
     <div class="block"><h3>本轮可核对的条文</h3><div id="sources"></div></div>
-    <p class="muted">仅展示检索到的条文摘要，不判断个案。</p>
+    </div>
+    <p class="muted">仅展示用户陈述或检索到的条文摘要，不判断个案。</p>
    </aside>
   </div>
  </section>
@@ -136,7 +158,61 @@ async function api(path,data){
 }
 function report(e){el('error').textContent=e.message}
 const labels={signed:'双方是否签过',received:'是否拿到文本'}
-const statuses={clarify:'需要追问',references:'可查条文',conflict:'说法冲突',uncertain:'信息不足',missing_evidence:'缺少依据',out_of_scope:'超出演示范围'}
+const statuses={recorded:'仅记录事件',clarify:'需要追问',references:'可查条文',conflict:'说法冲突',uncertain:'信息不足',missing_evidence:'缺少依据',out_of_scope:'超出演示范围'}
+function reveal(event){
+ const bubbles=el('thread').querySelectorAll('.mine')
+ bubbles.forEach((b,i)=>b.textContent=messages[i])
+ const bubble=bubbles[event.turn-1], chars=Array.from(messages[event.turn-1])
+ const {start,end,text}=event.source
+ bubble.textContent=chars.slice(0,start).join('')
+ add(bubble,'mark',text)
+ bubble.append(chars.slice(end).join(''))
+ bubble.scrollIntoView({block:'nearest'})
+}
+function renderEvents({events,links,superseded}){
+ const panel=el('timeline')
+ panel.replaceChildren()
+ const head=add(panel,'div','','row')
+ add(head,'h3','5W1H · 情境事件')
+ add(head,'small',events.length+' 条当前记录')
+ if(!events.length)add(panel,'p','还没有可确认的事件。','muted')
+ const origin={stated:'本人陈述',reported:'转述',inferred:'推测'}
+ const polarity={affirmed:'肯定',denied:'否定',unknown:'不清楚'}
+ function quote(parent,event){
+  const btn=chip(parent,'第 '+event.turn+' 轮 · 「'+event.source.text+'」 ↗',()=>reveal(event))
+  btn.className='quote'
+  btn.title='在对话中定位原文'
+ }
+ for(const event of events){
+  for(const link of links.filter(l=>l.right===event.id)){
+   const from=events.find(e=>e.id===link.left)
+   const label=link.predicate==='before'?'先后':link.predicate==='causes'?'自述因果':link.predicate
+   add(panel,'p',label+' · '+from.what+' → '+event.what,'connect')
+  }
+  const card=add(panel,'div','','event')
+  const row=add(card,'div','','row')
+  add(row,'b',event.what+(event.version>1?' · 第 '+event.version+' 版':''))
+  add(row,'span',origin[event.mode]+' · '+polarity[event.polarity],event.polarity==='affirmed'?'tag':'flag')
+  const dl=add(card,'dl',''), when=event.when
+  const fields=[
+   ['参与人',event.who.map(p=>p.mention+'（'+p.role+'）').join('、')],
+   ['发生时间',when.occurred],['涉及时间',when.effective],['持续时间',when.duration],
+   ['地点',event.where],['原因',event.why],['方式',event.how],['转述内容',event.content]
+  ]
+  const known=fields.filter(([,value])=>value)
+  for(const [name,value] of known){add(dl,'dt',name);add(dl,'dd',value)}
+  if(!known.length)add(card,'p','未提及其他细节。','muted')
+  quote(card,event)
+ }
+ if(superseded.length){
+  const old=add(panel,'details','')
+  add(old,'summary','已替换的记录（'+superseded.length+'）')
+  for(const e of superseded){
+   add(old,'p',e.what+' · 第 '+e.version+' 版 · '+polarity[e.polarity])
+   quote(old,e)
+  }
+ }
+}
 let messages=[], busy=false
 async function talk(next){
  if(busy)return
@@ -156,6 +232,12 @@ async function talk(next){
   })
   thread.scrollTop=thread.scrollHeight
   el('status').textContent=statuses[t.status]
+  el('intent').textContent=t.intent?'本轮关注 · '+t.intent:'本轮没有识别出支持的情境。'
+  const focus=t.status==='recorded'
+  el('contractFocus').hidden=focus
+  const host=focus?el('eventFocus'):el('talk').parentElement
+  host.append(el('timeline'))
+  renderEvents(t.situation)
   const facts=el('facts')
   facts.replaceChildren()
   for(const [key,label] of Object.entries(labels)){
@@ -168,7 +250,7 @@ async function talk(next){
   topics.replaceChildren()
   sources.replaceChildren()
   for(const h of t.hypotheses)add(topics,'span',h,'tag')
-  if(!t.hypotheses.length)add(topics,'small','本轮暂停判断，保留此前事实。')
+  if(!t.hypotheses.length)add(topics,'small',t.status==='recorded'?'只记录陈述，未作合同情形判断。':'本轮暂停判断，保留此前事实。')
   if(!t.evidence.length)add(sources,'p','本轮暂不引用。','muted')
   for(const n of t.evidence){
    const ref=n.sources[0], card=add(sources,'div','','source')
@@ -179,7 +261,8 @@ async function talk(next){
    add(card,'p',n.description)
    add(card,'small','资料版本 '+ref.version)
   }
-  const options=pending==='signed'?['我没签合同','签过','签过，但公司没给我一份','不清楚']:
+  const options=t.status==='recorded'?['我没签劳动合同','我签了合同，但没拿到副本']:
+   pending==='signed'?['我没签合同','签过','签过，但公司没给我一份','不清楚']:
    pending==='received'?['我拿到了','公司没给我一份','不知道']:
    t.facts.signed===false?['不对，签过，但公司没给我一份','签过，我拿到了']:
    ['我没签合同','签过，但公司没给我一份','签过，我拿到了']
@@ -241,7 +324,18 @@ for(const name of ['labor','nlp'])el(name+'Tab').onclick=()=>{
 for(const term of ['BERT','Transformer','指令微调','注意力机制'])chip(el('examples'),term,()=>search(term))
 el('talk').onsubmit=e=>{e.preventDefault();if(el('text').value.trim())talk([...messages,el('text').value.trim()])}
 el('search').onsubmit=e=>{e.preventDefault();if(el('term').value.trim())search(el('term').value.trim())}
-el('reset').onclick=()=>talk(['我手上没有劳动合同'])
+el('reset').onclick=el('contract').onclick=()=>talk(['我手上没有劳动合同'])
+el('notice').onclick=()=>talk(['老板昨天在长沙通过微信通知我，因为项目结束，下个月不用来了。这算辞退吗？'])
+el('multiple').onclick=()=>talk(['上个月我在武汉入职，后来我加班了三小时。我没签劳动合同。','不对，昨天我和公司签了劳动合同，但公司没给我一份。'])
+el('blank').onclick=()=>{
+ if(busy)return
+ messages=[]
+ for(const id of ['thread','choices','timeline','facts','topics','sources','intent','error'])el(id).replaceChildren()
+ el('contractFocus').hidden=true
+ el('status').textContent='等待输入'
+ el('text').value=''
+ el('text').focus()
+}
 el('reset').click()
 loadAudit().catch(report)
 </script>

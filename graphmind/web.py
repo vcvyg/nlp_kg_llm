@@ -7,15 +7,21 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, StrictStr
 
-from .dialogue import Conversation
-from .domains import LOADERS
-from .domains.labor_rights import ContractPolicy
+from .dialogue import Conversation, Turn
+from .domains import LOADERS, POLICIES
 from .knowledge import build
 from .query import Index
 
 
 class DialogueInput(BaseModel):
     messages: list[StrictStr]
+    domain: StrictStr = "labor_rights"
+
+
+class DialogueOutput(BaseModel):
+    history: list[str]
+    current: Turn
+    pending: str | None
 
 
 class SearchInput(BaseModel):
@@ -42,18 +48,20 @@ def create_app() -> FastAPI:
             for name, idx in indexes.items()
         }
 
-    @app.post("/api/dialogue")
+    @app.post("/api/dialogue", response_model=DialogueOutput)
     def dialogue(payload: DialogueInput):
         if not 1 <= len(payload.messages) <= 8 or any(
             not t.strip() or len(t) > 300 for t in payload.messages
         ):
             raise HTTPException(400, "请提交 1 至 8 条非空陈述，每条不超过 300 字。")
-        session = Conversation(indexes["labor_rights"], ContractPolicy())
+        if payload.domain not in POLICIES:
+            raise HTTPException(400, "该领域未启用对话。")
+        session = Conversation(indexes[payload.domain], POLICIES[payload.domain]())
         turns = [session.step(t) for t in payload.messages]
         # Previous turns retain their messages, never superseded references.
         return {
             "history": [t.message for t in turns[:-1]],
-            "current": asdict(turns[-1]),
+            "current": turns[-1],
             "pending": session.pending if turns[-1].status == "clarify" else None,
         }
 
