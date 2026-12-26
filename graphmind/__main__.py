@@ -21,7 +21,7 @@ def chat(index, texts):
             print("已更正", *result.changed, "· 以本轮检索为准")
         for node in result.evidence:
             source = node.sources[0]
-            print(f"  {source.locator}（摘要） {node.description}\n  {source.document}")
+            print(f"  {source.locator} {node.description}\n  {source.document}")
 
 
 def main():
@@ -30,6 +30,7 @@ def main():
     audit = commands.add_parser("audit", help="检查领域数据，默认不写文件")
     audit.add_argument("--domain", choices=LOADERS, default="nlp")
     audit.add_argument("--output", type=Path, help="按领域和版本导出 JSON 快照")
+    audit.add_argument("--tables", type=Path, help="导出节点、关系、来源和版本表")
     query = commands.add_parser("lookup", help="查名称、别名或相似候选")
     query.add_argument("term")
     query.add_argument("--domain", choices=LOADERS, default="nlp")
@@ -80,6 +81,11 @@ def main():
             print(issue.reason, issue.detail, issue.source.locator)
         if args.output:
             print(snapshot.export(args.output))
+        if args.tables:
+            from .pipeline import export_tables
+
+            export_tables(snapshot, args.tables)
+            print(args.tables)
     else:
         index = Index(snapshot)
         hits = index.lookup(args.term)

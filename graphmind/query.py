@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cached_property
 
 from .knowledge import Edge, Node, Snapshot, key
 from .text import cosine, vectorize
@@ -29,16 +30,53 @@ class Index:
         self.names = defaultdict(set)
         self.aliases = defaultdict(set)
         self.outgoing = defaultdict(list)
-        self.vectors = {}
+        self.incoming = defaultdict(list)
         for node in snapshot.nodes:
             self.names[key(node.name)].add(node.id)
             for alias in node.aliases:
                 self.aliases[key(alias)].add(node.id)
-            self.vectors[node.id] = vectorize(
-                " ".join((node.name, *node.aliases, node.description))
-            )
         for edge in snapshot.edges:
             self.outgoing[edge.left].append(edge)
+            self.incoming[edge.right].append(edge)
+
+    @cached_property
+    def vectors(self):
+        # Exact search, browsing and policy traces need no n-gram index.
+        return {
+            n.id: vectorize(" ".join((n.name, *n.aliases, n.description)))
+            for n in self.snapshot.nodes
+        }
+
+    def neighborhood(
+        self, node_id: str, offset: int, limit: int
+    ) -> tuple[Subgraph, int]:
+        """Page by adjacent node, keeping parallel edges and their original direction."""
+        center = self.nodes[node_id]
+        links = defaultdict(list)
+        for edge in self.outgoing.get(node_id, ()):
+            links[edge.right].append(edge)
+        for edge in self.incoming.get(node_id, ()):
+            if edge.left != node_id:
+                links[edge.left].append(edge)
+        adjacent = sorted(links, key=lambda i: (self.nodes[i].kind, self.nodes[i].name))
+        page = adjacent[offset : offset + limit]
+        return Subgraph(
+            (center, *(self.nodes[i] for i in page if i != node_id)),
+            tuple(edge for i in page for edge in links[i]),
+        ), len(links)
+
+    def topology(self) -> dict:
+        """Small projection for drawing. Never copy the text corpus to the canvas."""
+        ids = {node.id: i for i, node in enumerate(self.snapshot.nodes)}
+        return {
+            "nodes": [
+                {"id": n.id, "name": n.name, "kind": n.kind}
+                for n in self.snapshot.nodes
+            ],
+            "links": [
+                (ids[e.left], e.predicate, ids[e.right]) for e in self.snapshot.edges
+            ],
+        }
 
     def lookup(self, text: str, limit: int = 5) -> list[Hit]:
         term = key(text)

@@ -1,0 +1,298 @@
+{
+  "domain": "labor_rights",
+  "as_of": "2026-12-25",
+  "mirror": "whthomas/china-laws",
+  "commit": "ad01d59b1b2111930c281454a53d1ea7f0d92027",
+  "documents": [
+    {
+      "id": "contract",
+      "path": "raw/contract.md",
+      "upstream": "markdown/法律/中华人民共和国劳动合同法.md",
+      "blob": "c6e1162bc95eafc894be22fed7d64cfea0c2321b",
+      "expected_articles": 98,
+      "sha256": "4fee16b8af2555bf797e06c0fdb84578412e5bdc4ce9ff243a142dd3dc7563df",
+      "title": "中华人民共和国劳动合同法",
+      "short": "劳动合同法"
+    },
+    {
+      "id": "labor",
+      "path": "raw/labor.md",
+      "upstream": "markdown/法律/中华人民共和国劳动法.md",
+      "blob": "1f685cec125a1d4aff206175dd68f372e63fbb02",
+      "expected_articles": 107,
+      "sha256": "5f2da86136e70688e2c297b55b6d11f06b17bc7aa61888fbc0dfdcdf3715d48f",
+      "title": "中华人民共和国劳动法",
+      "short": "劳动法"
+    },
+    {
+      "id": "arb",
+      "path": "raw/arb.md",
+      "upstream": "markdown/法律/中华人民共和国劳动争议调解仲裁法.md",
+      "blob": "d70f861004e8685a22e08eb9f1972cfc9dce6918",
+      "expected_articles": 54,
+      "sha256": "0d4dd97dd0dffb211336dc5971275ca52b5ded66bf68b568d8ff3f9f5282b61e",
+      "title": "中华人民共和国劳动争议调解仲裁法",
+      "short": "劳动争议调解仲裁法"
+    },
+    {
+      "id": "insurance",
+      "path": "raw/insurance.md",
+      "upstream": "markdown/法律/中华人民共和国社会保险法.md",
+      "blob": "6c94ff36a0ee35fa53f7d56aa3910c73b8e5ef04",
+      "expected_articles": 98,
+      "sha256": "5254024d41c98b3cac41af0db93af5cabece2ddf21fb0e097e4c03b76baf4a45",
+      "title": "中华人民共和国社会保险法",
+      "short": "社会保险法"
+    },
+    {
+      "id": "job",
+      "path": "raw/job.md",
+      "upstream": "markdown/法律/中华人民共和国就业促进法.md",
+      "blob": "7862a0d9832f2100c085844c0f274ed4696866e2",
+      "expected_articles": 69,
+      "sha256": "53afd5a94cec21d70c74d02582960a326d322051f750b32cdb00d45a33bee6f9",
+      "title": "中华人民共和国就业促进法",
+      "short": "就业促进法"
+    },
+    {
+      "id": "union",
+      "path": "raw/union.md",
+      "upstream": "markdown/法律/中华人民共和国工会法.md",
+      "blob": "6aec68bc77b7b61e54a1d3f02d49be17c0906501",
+      "expected_articles": 58,
+      "sha256": "9029aaccc61e291bc65cedac88c39808576c7958a8608195651c90635cd5171a",
+      "title": "中华人民共和国工会法",
+      "short": "工会法"
+    },
+    {
+      "id": "occupation",
+      "path": "raw/occupation.md",
+      "upstream": "markdown/法律/中华人民共和国职业病防治法（2018）.md",
+      "blob": "f7dddb49d922bd413ff41dd73ab72f59762bef1a",
+      "expected_articles": 88,
+      "sha256": "cddfa98723295f76921a818ce7d7679b86b46991935cb7b22a0364dcc563e48e",
+      "title": "中华人民共和国职业病防治法",
+      "short": "职业病防治法"
+    },
+    {
+      "id": "safety",
+      "path": "raw/safety.md",
+      "upstream": "markdown/法律/中华人民共和国安全生产法（2021）.md",
+      "blob": "cdf1c9d8e0c19f277772e7713d48c49301d65295",
+      "expected_articles": 119,
+      "sha256": "c025631cc0531d74c409c9e3429c7e3630ed3c9957dd7cf733bda02098b10847",
+      "title": "中华人民共和国安全生产法",
+      "short": "安全生产法"
+    },
+    {
+      "id": "women",
+      "path": "raw/women.md",
+      "upstream": "markdown/法律/中华人民共和国妇女权益保障法.md",
+      "blob": "0d761bd4208520f49ca23527411ef87be7461a71",
+      "expected_articles": 86,
+      "sha256": "5a53c371ffa58394a9956dd3d75fed4986ccfecc89cd0f641b1919349080016f",
+      "title": "中华人民共和国妇女权益保障法",
+      "short": "妇女权益保障法"
+    },
+    {
+      "id": "implementation",
+      "path": "raw/implementation.md",
+      "upstream": "markdown/行政法规/中华人民共和国劳动合同法实施条例.md",
+      "blob": "5dd999eadce38ca854dadc1741c6a47072fca4be",
+      "expected_articles": 38,
+      "sha256": "cf4f89f38c4fb98513a36be9672d5d6be4d33a700b8d17f2f1afa5ffbe279a0f",
+      "title": "中华人民共和国劳动合同法实施条例",
+      "short": "劳动合同法实施条例"
+    },
+    {
+      "id": "leave",
+      "path": "raw/leave.md",
+      "upstream": "markdown/行政法规/职工带薪年休假条例.md",
+      "blob": "b168e57da2afee6af892797412856d69fc160863",
+      "expected_articles": 10,
+      "sha256": "1d3334cdf4291f4571cfa6281cd4e6c75243bc90ce0d7e4d65be0da09f4203ec",
+      "title": "职工带薪年休假条例",
+      "short": "职工带薪年休假条例"
+    },
+    {
+      "id": "injury",
+      "path": "raw/injury.md",
+      "upstream": "markdown/行政法规/工伤保险条例.md",
+      "blob": "3f31cf895d58dc1b71bccf74dc94e7ad528cfbd2",
+      "expected_articles": 67,
+      "sha256": "71a9a037b5778dc35b488ea42b7ea2cb537109db44fd385c714cbba1066e66db",
+      "title": "工伤保险条例",
+      "short": "工伤保险条例"
+    },
+    {
+      "id": "maternity",
+      "path": "raw/maternity.md",
+      "upstream": "markdown/行政法规/女职工劳动保护特别规定.md",
+      "blob": "83f8362081928bb69ae21ba288a731925125b42a",
+      "expected_articles": 16,
+      "sha256": "fc57872fb707708ebbfc34c66cd094c1f90fb2f99288aae01da3f48cc653683e",
+      "title": "女职工劳动保护特别规定",
+      "short": "女职工劳动保护特别规定"
+    },
+    {
+      "id": "inspection",
+      "path": "raw/inspection.md",
+      "upstream": "markdown/行政法规/劳动保障监察条例.md",
+      "blob": "a9dbcfdc49e532ae64dc34f1dd6126977d91a11b",
+      "expected_articles": 36,
+      "sha256": "dc5809b2ff450b62c7b2e8664d7b3058f3bac6b5fc980647139ad0e2424b64c9",
+      "title": "劳动保障监察条例",
+      "short": "劳动保障监察条例"
+    },
+    {
+      "id": "hours",
+      "path": "raw/hours.md",
+      "upstream": "markdown/行政法规/国务院关于职工工作时间的规定.md",
+      "blob": "99709b6d276d2a5f6492fd3144cbe3ebcbf774a2",
+      "expected_articles": 9,
+      "sha256": "d2036768251aa57a3c1aa9cd36b02830ccd6f53951c90db20a08d95f5205c5cf",
+      "title": "国务院关于职工工作时间的规定",
+      "short": "国务院关于职工工作时间的规定"
+    },
+    {
+      "id": "wages",
+      "path": "raw/wages.md",
+      "upstream": "markdown/行政法规/保障农民工工资支付条例.md",
+      "blob": "9b581ddc41fa9f7352756be22a4e2259f2bf1342",
+      "expected_articles": 64,
+      "sha256": "74f28fcbbc066b0e91e4081b05f2cc90dc906ea4c250fd07ef4ff23b426c48e7",
+      "title": "保障农民工工资支付条例",
+      "short": "保障农民工工资支付条例"
+    },
+    {
+      "id": "unemployment",
+      "path": "raw/unemployment.md",
+      "upstream": "markdown/行政法规/失业保险条例.md",
+      "blob": "43d8cb7e2f6867358abc2df83d85841a0aa0e49e",
+      "expected_articles": 33,
+      "sha256": "6d9c8d61704423ee475f3fd1c295735c3adfdfffe2d0b364c12baa5660380a45",
+      "title": "失业保险条例",
+      "short": "失业保险条例"
+    },
+    {
+      "id": "child",
+      "path": "raw/child.md",
+      "upstream": "markdown/行政法规/禁止使用童工规定.md",
+      "blob": "22355b443ff76b440190727a0ebae08c28cf1552",
+      "expected_articles": 14,
+      "sha256": "19a1a8921d85f876c4fa3d5df35753e8a3fc75a143af772db578f8a2bbad29e0",
+      "title": "禁止使用童工规定",
+      "short": "禁止使用童工规定"
+    },
+    {
+      "id": "disability",
+      "path": "raw/disability.md",
+      "upstream": "markdown/行政法规/残疾人就业条例.md",
+      "blob": "f1775187f6be7d5b980109cd8bac73bec4d5dd40",
+      "expected_articles": 30,
+      "sha256": "2575698b57d1ce8e2247e8febf958da901d3fb5ec79f23f7d1bd6fb1ee6680aa",
+      "title": "残疾人就业条例",
+      "short": "残疾人就业条例"
+    },
+    {
+      "id": "hr",
+      "path": "raw/hr.md",
+      "upstream": "markdown/行政法规/人力资源市场暂行条例.md",
+      "blob": "800839861e860622f7338614684370a06b347296",
+      "expected_articles": 48,
+      "sha256": "d1ac83794050f8dd889ae5fa13b5e172a89ae00daacd19d274a28f32d2bfa23a",
+      "title": "人力资源市场暂行条例",
+      "short": "人力资源市场暂行条例"
+    },
+    {
+      "id": "pension",
+      "path": "raw/pension.md",
+      "upstream": "markdown/行政法规/社会保险经办条例.md",
+      "blob": "a92b6e8e006de27379362f4dd583326aaac7e295",
+      "expected_articles": 63,
+      "sha256": "a5cbcc268c9b7e73fccebf31d6b8d145d28824584af6bdfb840eb61ffb72b40a",
+      "title": "社会保险经办条例",
+      "short": "社会保险经办条例"
+    },
+    {
+      "id": "housing",
+      "path": "raw/housing.md",
+      "upstream": "markdown/行政法规/住房公积金管理条例（2026）.md",
+      "blob": "df585232be0d2a07f8c5780eaf89dc5d8d1192d3",
+      "expected_articles": 50,
+      "sha256": "c03f1bc62ef7e8409f78a0c1e12a334b41a5fb73921f5c7f65ef8d8126acde25",
+      "title": "住房公积金管理条例",
+      "short": "住房公积金管理条例"
+    },
+    {
+      "id": "holidays",
+      "path": "raw/holidays.md",
+      "upstream": "markdown/行政法规/全国年节及纪念日放假办法（2024）.md",
+      "blob": "84d7fc6209d0881fc38797ea53e66cdaad15ff04",
+      "expected_articles": 8,
+      "sha256": "28b7a885b41fdfee7ac18010e5936664ede410d345c3670401d913e9756f3b92",
+      "title": "全国年节及纪念日放假办法",
+      "short": "全国年节及纪念日放假办法"
+    },
+    {
+      "id": "fee",
+      "path": "raw/fee.md",
+      "upstream": "markdown/行政法规/社会保险费征缴暂行条例.md",
+      "blob": "07c880357d16bdc1e58cc3da1e921941341b7ae9",
+      "expected_articles": 31,
+      "sha256": "ea7318f7795421e3e36d62ccce37405f1b20410eca4518bb4e2a9bb7f1f9e74b",
+      "title": "社会保险费征缴暂行条例",
+      "short": "社会保险费征缴暂行条例"
+    },
+    {
+      "id": "relief",
+      "path": "raw/relief.md",
+      "upstream": "markdown/行政法规/使用有毒物品作业场所劳动保护条例（2024）.md",
+      "blob": "0f737a2e2fddc348a2ae6dfbbabb85ddfd90c05b",
+      "expected_articles": 70,
+      "sha256": "89c8fadfc638f2c07a2a84d5efb7ed259372d98438a23c8317371f2b753d5833",
+      "title": "使用有毒物品作业场所劳动保护条例",
+      "short": "使用有毒物品作业场所劳动保护条例"
+    },
+    {
+      "id": "spc1",
+      "path": "raw/spc1.md",
+      "upstream": "markdown/司法解释/最高人民法院关于审理劳动争议案件适用法律问题的解释（一）.md",
+      "blob": "ba52c01594b1ea03f6eda382d2b99c27ac4f7b41",
+      "expected_articles": 54,
+      "sha256": "20a1811fef3da6afa42df07fdd431f8d694fdf25b659f4a2f65613c5cfb669b7",
+      "title": "最高人民法院关于审理劳动争议案件适用法律问题的解释（一）",
+      "short": "劳动争议解释（一）"
+    },
+    {
+      "id": "spc2",
+      "path": "raw/spc2.md",
+      "upstream": "markdown/司法解释/最高人民法院关于审理劳动争议案件适用法律问题的解释（二）.md",
+      "blob": "5da7b17d80020564c470c08aa316578b7b66d0f0",
+      "expected_articles": 21,
+      "sha256": "a6cdbc2e6ff144d802a5329bb932d8f44500c620fa24f2f02143be834ac75796",
+      "title": "最高人民法院关于审理劳动争议案件适用法律问题的解释（二）",
+      "short": "劳动争议解释（二）"
+    },
+    {
+      "id": "spc3",
+      "path": "raw/spc3.md",
+      "upstream": "markdown/司法解释/最高人民法院关于审理工伤保险行政案件若干问题的规定.md",
+      "blob": "22fcad83837537481915db60ba208fc90c2f383d",
+      "expected_articles": 9,
+      "sha256": "b885ff5d8960a5a915d32076f398bed31b93bd2ffbac90952305a96a9c4b119e",
+      "title": "最高人民法院关于审理工伤保险行政案件若干问题的规定",
+      "short": "工伤行政案件规定"
+    },
+    {
+      "id": "spc4",
+      "path": "raw/spc4.md",
+      "upstream": "markdown/司法解释/最高人民法院关于审理拒不支付劳动报酬刑事案件适用法律若干问题的解释.md",
+      "blob": "5a538b7c6ece917ba7ccd9a2b61d2d2fe86b2d0d",
+      "expected_articles": 9,
+      "sha256": "2f708752a2a1b9d67bbcf8aeca8fb2b816ee72c629426a421b54f899790730b6",
+      "title": "最高人民法院关于审理拒不支付劳动报酬刑事案件适用法律若干问题的解释",
+      "short": "拒付报酬刑事解释"
+    }
+  ]
+}

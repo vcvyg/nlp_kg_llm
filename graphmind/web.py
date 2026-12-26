@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, StrictStr
 
@@ -60,6 +60,52 @@ def create_app() -> FastAPI:
             raise HTTPException(404, "该领域未开放对话图谱。")
         snapshot = indexes[domain].snapshot
         return Subgraph(snapshot.nodes, snapshot.edges)
+
+    @app.get("/api/map/{domain}")
+    def graph_map(domain: str):
+        if domain not in indexes:
+            raise HTTPException(404, "未知领域。")
+        return indexes[domain].topology()
+
+    @app.get("/api/explore/{domain}")
+    def explore(
+        domain: str,
+        term: str = Query("", max_length=100),
+        node_id: str = "",
+        offset: int = Query(0, ge=0),
+        limit: int = Query(6, ge=1, le=20),
+    ):
+        if domain not in indexes:
+            raise HTTPException(404, "未知领域。")
+        idx = indexes[domain]
+        if bool(term.strip()) == bool(node_id):
+            raise HTTPException(400, "请提供检索词或节点 ID。")
+        hits = idx.lookup(term) if term else []
+        if term and not hits:
+            return {"candidates": [], "total": 0, "nodes": [], "links": []}
+        focus = hits[0].node.id if hits else node_id
+        if focus not in idx.nodes:
+            raise HTTPException(404, "未知节点。")
+        group, total = idx.neighborhood(focus, offset, limit)
+        return {
+            "candidates": [
+                {"name": h.node.name, "id": h.node.id, "method": h.method} for h in hits
+            ],
+            "total": total,
+            "nodes": [
+                {
+                    "id": n.id,
+                    "name": n.name,
+                    "kind": n.kind,
+                    "properties": dict(n.properties),
+                    "description": n.description,
+                    "sources": n.sources[:3],
+                    "source_count": len(n.sources),
+                }
+                for n in group.nodes
+            ],
+            "links": group.links,
+        }
 
     @app.post("/api/dialogue", response_model=DialogueOutput)
     def dialogue(payload: DialogueInput):

@@ -67,6 +67,18 @@ form+small{display:block;margin-top:10px}
 #diagram g[role=button]:focus{outline:none}
 #diagram .dim[data-edge]{opacity:.56}
 #diagram .dim[data-node]:hover circle:last-of-type{stroke:#708786}
+#mapStats{font-size:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:var(--soft);margin:8px 0}
+#mapStats b{font-size:19px;color:var(--green);font-weight:650}
+#explorer form{gap:6px}
+#explorer input{font-size:14px;padding:7px 10px}
+#browse button{background:var(--ink);color:#fff;font-size:13px;white-space:nowrap}
+#explorer .tools,#mapNav{gap:6px;margin:8px 0}
+#explorer .tools button,#mapNav button{padding:3px 8px;border-radius:7px}
+#graphResults:empty,#mapNav:empty{display:none}
+#diagram canvas{display:block;width:100%;cursor:crosshair}
+#diagram .key{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;padding:6px 5px 9px;background:#f7faf9;font-size:12px}
+#diagram .key span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--dot)}
+#inspection p{overflow-wrap:anywhere}
 #graphHint{display:block;color:var(--soft);font-size:13px;line-height:1.6}
 #inspection{margin-top:8px;padding:10px 12px;background:#f0f5f3;border-radius:9px;font-size:13px}
 #inspection a{color:var(--green)}
@@ -118,8 +130,8 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
 </header>
 <main>
  <section id="labor">
-  <h1>劳动合同问答</h1>
-  <p class="muted">选择一个场景或自己输入。补充事实后，看看图谱里的引用路径怎样变化。</p>
+  <h1>劳动权益知识图谱</h1>
+  <p class="muted">在情境对话里核对合同签订与交付，或在领域全图中检索工资、休假和工伤等议题。</p>
   <div class="tools" id="scenarios" aria-label="切换示例并开始新对话">
    <button id="contract">合同去向</button><button id="notice">到岗通知</button>
    <button id="multiple">多事件与更正</button><button id="blank">自己输入</button>
@@ -143,7 +155,14 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
        <button id="wholeGraph" aria-pressed="false">领域全图</button>
       </div>
      </div>
+     <div id="explorer" hidden>
+      <div id="mapStats"></div>
+      <form id="browse"><input id="browseTerm" aria-label="检索领域图谱" placeholder="搜议题、法律或劳动法第44条" maxlength="100" required><button>查图谱</button></form>
+      <div id="examplesKG" class="tools"></div>
+      <div id="graphResults" class="tools"></div>
+     </div>
      <div id="diagram"></div>
+     <div id="mapNav" class="tools" hidden></div>
      <small id="graphHint"></small>
      <div id="inspection" hidden></div>
     </div>
@@ -156,7 +175,7 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
      <summary>5W1H · 情境事件<small id="eventCount"></small></summary>
      <div id="timeline"></div>
     </details>
-    <p class="muted">情境和条文摘要仅供参考，不能据此判定个案。</p>
+    <p class="muted">情境和条文仅供参考，不能据此判定个案。</p>
    </aside>
   </div>
  </section>
@@ -254,7 +273,7 @@ function renderEvents({events,links,superseded}){
  }
 }
 const visual = new GraphView()
-api('graph/labor_rights').then(graph=>visual.load(graph)).catch(()=>visual.load(null))
+api('map/labor_rights').then(graph=>visual.load(graph)).catch(()=>visual.load(null))
 let messages=[], busy=false
 async function talk(next){
  if(busy)return

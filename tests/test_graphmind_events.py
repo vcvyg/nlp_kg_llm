@@ -71,7 +71,7 @@ def test_shared_actors_separate_actions_and_original_offsets(chat):
     )
     result = chat.step(text)
     assert result.facts == {"signed": True, "received": True}
-    assert {n.name for n in result.evidence} == {"第十六条"}
+    assert {n.name for n in result.evidence} == {"劳动合同法第十六条"}
     signing, delivery = result.situation.events
     assert signing.what == "签订合同" and delivery.what == "取得合同文本"
     assert signing.when.occurred == "昨天" and delivery.when.occurred is None
@@ -109,7 +109,10 @@ def test_revision_replaces_just_one_condition_and_drops_dependent_links(chat):
     assert corrected.version == 2 and corrected.turn == 2
     assert corrected.replaces == old.situation.events[-1].id
     assert corrected.polarity == "denied"
-    assert {n.name for n in new.evidence} == {"第十六条", "第八十一条"}
+    assert {n.name for n in new.evidence} == {
+        "劳动合同法第十六条",
+        "劳动合同法第八十一条",
+    }
     assert old.situation.events[-1].polarity == "affirmed"
     assert not chat.step(NOTICE).evidence
 

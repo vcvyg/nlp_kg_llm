@@ -1,68 +1,36 @@
-"""Narrow, hand-authored retrieval fixture. Summaries point to one official document."""
+"""Dialogue policy for contract signing and delivery, independent of ingestion."""
 
 from typing import ClassVar
 
 from graphmind.dialogue import Answer, Hypothesis
-from graphmind.knowledge import Dataset, Entity, Node, Relation, Source
+from graphmind.knowledge import Node
 
+from .labor_corpus import dataset
 from .labor_events import SCHEMA, observe
 
-URL = "https://fgk.chinatax.gov.cn/zcfgk/c100009/c5193025/content.html"
-VERSION = "2012-12-28"
-LAW = "劳动合同法"
-ARTICLES = {
-    "第十条": "劳动关系建立时应订立书面合同。若用工开始时未同时订立，条文规定了自用工之日起一个月内的订立期限。",
-    "第十六条": "双方在合同文本上签字或盖章并协商一致后，单位和劳动者应分别持有一份文本。",
-    "第八十一条": "未交付合同文本涉及劳动行政部门责令改正。条文另有关于造成损害时赔偿责任的规定。",
-}
-TOPICS = {
-    "未订立书面合同": ("第十条",),
-    "已签未取得文本": ("第十六条", "第八十一条"),
-    "合同文本持有": ("第十六条",),
+__all__ = ["ContractPolicy", "dataset"]
+
+# Freeze only the passages used to approve these replies. A changed edition
+# or text must be reviewed before reusing a reply.
+PASSAGES = {
+    "劳动合同法第十条": "建立劳动关系，应当订立书面劳动合同。 已建立劳动关系，未同时订立书面劳动合同的，应当自用工之日起一个月内订立书面劳动合同。 用人单位与劳动者在用工前订立劳动合同的，劳动关系自用工之日起建立。",
+    "劳动合同法第十六条": "劳动合同由用人单位与劳动者协商一致，并经用人单位与劳动者在劳动合同文本上签字或者盖章生效。 劳动合同文本由用人单位和劳动者各执一份。",
 }
 
-
-# A response is tied to the specific summary it relies on. Supporting material
-# (e.g. enforcement provisions) is available separately in the review panel.
 ANSWERS = {
     "未订立书面合同": (
-        "第十条",
+        "劳动合同法第十条",
         "如果你已经开始上班，公司应在用工之日起一个月内和你签好书面劳动合同。你可以先问问人事，具体哪天能签。",
     ),
     "已签未取得文本": (
-        "第十六条",
+        "劳动合同法第十六条",
         "你和公司应该各留一份签好的劳动合同。你可以直接找人事要自己那份，拿到后核对一下双方的签字或盖章。",
     ),
     "合同文本持有": (
-        "第十六条",
+        "劳动合同法第十六条",
         "你和公司应该各留一份劳动合同。你已经拿到了自己的那份，保管好就行。",
     ),
 }
-
-
-def dataset() -> Dataset:
-    def ref(article):
-        return Source(URL, VERSION, f"《中华人民共和国劳动合同法》{article}")
-
-    entities = [
-        Entity(title, "Article", body, ref(title)) for title, body in ARTICLES.items()
-    ]
-    entities.append(
-        Entity(LAW, "Law", "《中华人民共和国劳动合同法》2012 年修正文本", ref(""))
-    )
-    relations = [Relation(title, "PART_OF", LAW, ref(title)) for title in ARTICLES]
-    for topic, articles in TOPICS.items():
-        for title in articles:
-            entities.append(Entity(topic, "Issue", "", ref(title)))
-            relations.append(Relation(topic, "REFERENCES", title, ref(title)))
-    return Dataset(
-        "labor_rights",
-        "2",
-        frozenset({"Article", "Issue", "Law"}),
-        frozenset({"REFERENCES", "PART_OF"}),
-        tuple(entities),
-        tuple(relations),
-    )
 
 
 class ContractPolicy:
@@ -87,7 +55,14 @@ class ContractPolicy:
     def answer(topic: str, evidence: tuple[Node, ...]) -> Answer | None:
         article, reply = ANSWERS[topic]
         for node in evidence:
-            if node.name == article and node.description == ARTICLES[article]:
+            if (
+                node.kind == "Article"
+                and node.name == article
+                and node.description == PASSAGES[article]
+                and len(node.sources) == 1
+                and node.sources[0].version == "2012-12-28"
+                and dict(node.properties).get("document_id") == "contract"
+            ):
                 return Answer(reply, (node.id,))
         return None
 

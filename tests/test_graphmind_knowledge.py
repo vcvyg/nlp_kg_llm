@@ -123,25 +123,26 @@ def test_curated_data_is_not_silently_expanded():
 
 def test_labor_evidence_has_stable_article_locators():
     snap = build(labor_rights.dataset())
-    assert not snap.issues and len(snap.nodes) == 7 and len(snap.edges) == 7
+    assert not snap.issues and not snap.stats["isolated"]
     nodes = {n.id: n for n in snap.nodes}
-    assert {n.name for n in snap.nodes if n.kind == "Law"} == {"劳动合同法"}
-    assert {n.name for n in snap.nodes if n.kind == "Article"} == set(
-        labor_rights.ARTICLES
-    )
-    assert sum(e.predicate == "PART_OF" for e in snap.edges) == 3
+    assert sum(n.kind == "Law" for n in snap.nodes) == 29
+    articles = {n.id for n in snap.nodes if n.kind == "Article"}
+    assert len(articles) == 1457
+    linked = set()
     for edge in snap.edges:
         left, right = nodes[edge.left], nodes[edge.right]
         if edge.predicate == "REFERENCES":
-            assert (left.kind, right.kind) == ("Issue", "Article")
-            article = right
+            assert left.kind == "Issue" and right.kind in {"Article", "Annex"}
+            assert edge.sources == right.sources
         else:
-            assert edge.predicate == "PART_OF"
-            assert (left.kind, right.kind) == ("Article", "Law")
-            article = left
-        assert edge.sources == article.sources
-        assert edge.sources[0].document == labor_rights.URL
-        assert edge.sources[0].locator.endswith(article.name)
+            assert edge.sources == left.sources
+        if edge.predicate == "PART_OF" and left.kind == "Article":
+            assert right.kind == "Law" and left.id not in linked
+            linked.add(left.id)
+            assert left.name == right.name + dict(left.properties)["label"]
+            assert edge.sources[0].locator.startswith(right.sources[0].locator)
+            assert edge.sources[0].document == right.sources[0].document
+    assert linked == articles
 
 
 def test_two_hop_graph_is_projected_from_edges_not_display_labels():
@@ -149,7 +150,7 @@ def test_two_hop_graph_is_projected_from_edges_not_display_labels():
     snapshot = build(data)
     index = Index(snapshot)
     evidence, graph = index.trace("已签未取得文本", "REFERENCES", ("PART_OF",))
-    assert {n.name for n in evidence} == {"第十六条", "第八十一条"}
+    assert {n.name for n in evidence} == {"劳动合同法第十六条", "劳动合同法第八十一条"}
     assert len(graph.nodes) == 4 and len(graph.links) == 4
     assert set(graph.links) <= set(snapshot.edges)
     assert set(graph.nodes) <= set(snapshot.nodes)

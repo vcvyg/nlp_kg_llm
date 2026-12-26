@@ -84,7 +84,7 @@ def test_graph_and_evidence_follow_the_same_turn():
 
             endpoint = "/api/graph/labor_rights"
             full = (await client.get(endpoint)).json()
-            assert len(full["nodes"]) == len(full["links"]) == 7
+            assert len(full["nodes"]) == 1738 and len(full["links"]) == 4963
             assert (await client.get("/api/graph/not_registered")).status_code == 404
             assert (await client.get("/graph.js")).status_code == 200
             old = await step("我没签合同")
@@ -92,18 +92,21 @@ def test_graph_and_evidence_follow_the_same_turn():
             turn = await step("我没签合同", "不对，签过，但公司没给我一份")
             graph = turn["evidence_graph"]
             names = {n["id"]: n["name"] for n in graph["nodes"]}
-            assert {names[n] for n in turn["support_ids"]} == {"第十六条"}
-            assert {n["name"] for n in turn["evidence"]} == {"第十六条", "第八十一条"}
+            assert {names[n] for n in turn["support_ids"]} == {"劳动合同法第十六条"}
+            assert {n["name"] for n in turn["evidence"]} == {
+                "劳动合同法第十六条",
+                "劳动合同法第八十一条",
+            }
             assert set(old["support_ids"]).isdisjoint(names)
             assert all(e in full["links"] for e in graph["links"])
             assert {
                 (names[e["left"]], e["predicate"], names[e["right"]])
                 for e in graph["links"]
             } == {
-                ("已签未取得文本", "REFERENCES", "第十六条"),
-                ("已签未取得文本", "REFERENCES", "第八十一条"),
-                ("第十六条", "PART_OF", "劳动合同法"),
-                ("第八十一条", "PART_OF", "劳动合同法"),
+                ("已签未取得文本", "REFERENCES", "劳动合同法第十六条"),
+                ("已签未取得文本", "REFERENCES", "劳动合同法第八十一条"),
+                ("劳动合同法第十六条", "PART_OF", "劳动合同法"),
+                ("劳动合同法第八十一条", "PART_OF", "劳动合同法"),
             }
             for messages in [
                 ["我没有合同"],

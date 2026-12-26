@@ -1,0 +1,3 @@
+raw/*.md -text -whitespace
+graph/*.csv text eol=lf
+graph/*.json text eol=lf

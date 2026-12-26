@@ -25,13 +25,13 @@ def test_ambiguity_and_revision_recompute_only_this_session(index):
     assert len(first.hypotheses) == 3 and first.facts == {}
     assert not first.evidence
     old = session.step("我没签合同")
-    assert titles(old) == {"第十条"}
+    assert titles(old) == {"劳动合同法第十条"}
     new = session.step("不对，签过，但公司没给我一份")
     assert new.facts == {"signed": True, "received": False}
     assert new.changed == ("signed",)
-    assert titles(new) == {"第十六条", "第八十一条"}
+    assert titles(new) == {"劳动合同法第十六条", "劳动合同法第八十一条"}
     assert old.facts == {"signed": False}
-    assert titles(session.step("我拿到了")) == {"第十六条"}
+    assert titles(session.step("我拿到了")) == {"劳动合同法第十六条"}
     assert Conversation(index, ContractPolicy()).step("我没有合同").facts == {}
 
 
@@ -40,11 +40,14 @@ def test_ask_only_missing_facts_and_bind_short_answers(index):
     assert session.step("我没有合同").status == "clarify"
     assert session.step("签过").status == "clarify"
     assert session.pending == "received"
-    assert titles(session.step("没有")) == {"第十六条", "第八十一条"}
+    assert titles(session.step("没有")) == {
+        "劳动合同法第十六条",
+        "劳动合同法第八十一条",
+    }
     second = Conversation(index, ContractPolicy())
     assert second.step("我没拿到劳动合同").status == "clarify"
     assert second.pending == "signed"
-    assert titles(second.step("没有")) == {"第十条"}
+    assert titles(second.step("没有")) == {"劳动合同法第十条"}
 
 
 def test_unknown_is_neither_no_nor_presumed_signed(index):
@@ -88,7 +91,7 @@ def test_explicit_uncertainty_is_not_a_denial(index, text):
 def test_unsupported_input_cannot_inherit_previous_evidence(index, text):
     session = Conversation(index, ContractPolicy())
     prior = session.step("我没签过合同")
-    assert titles(prior) == {"第十条"}
+    assert titles(prior) == {"劳动合同法第十条"}
     now = session.step(text)
     assert now.status == "out_of_scope" and now.facts == prior.facts
     assert not now.evidence
@@ -144,7 +147,7 @@ def test_related_article_alone_cannot_unlock_the_delivery_answer():
     data = labor_rights.dataset()
     incomplete = replace(
         data,
-        relations=tuple(r for r in data.relations if r.right != "第十六条"),
+        relations=tuple(r for r in data.relations if r.right != "劳动合同法第十六条"),
     )
     turn = Conversation(Index(build(incomplete)), ContractPolicy()).step(
         "我签了合同，但公司没给我一份"

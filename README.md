@@ -4,13 +4,19 @@ GraphMind 面向 NLP 知识检索场景，将 Neo4j 结构化图查询、语义�
 
 仓库内的清洗主数据包含 **246 个实体、1678 条关系**；展示截图所对应的扩展图谱快照可见 **372 个节点、2462 条关系**。实际运行规模以 `/api/stats` 返回的当前 Neo4j 数据为准。
 
-> **版本说明**　此分支保留 GraphMind 2.0 的 NLP 问答服务，并提供独立的 3.0 离线原型。原型只读取仓库内的样例，不连接 Neo4j，不调用模型 API，也不改写旧数据。
+> **版本说明**　此分支保留 GraphMind 2.0 的 NLP 问答服务，并提供独立的 3.0 离线原型。原型只读取仓库内的领域数据，不连接 Neo4j，不调用模型 API，也不改写旧数据。
 >
 > [试用离线原型](#domain-pilot) · [2.0 快速开始](#快速开始) · [3.0 设计备忘录与研发优先级](#design-notes)
 
 <a id="domain-pilot"></a>
 
-## 3.0 离线原型 · 5W1H 情境事件与 NLP 图谱
+## 3.0 离线原型 · 劳动权益知识图谱与 5W1H 情境事件
+
+[劳动权益数据集](data/labor_rights)包含 **29 份文件、1,457 条正文**。2026-12-25 的离线快照共有 **1,738 个节点、4,963 条关系**，覆盖合同、工资、工时休假、社保、工伤、劳动争议等 67 个议题。可直接读取[节点表](data/labor_rights/graph/nodes.csv)、[关系表](data/labor_rights/graph/edges.csv)和[来源表](data/labor_rights/graph/sources.csv)。
+
+![按文件聚类的劳动权益图谱](docs/assets/graphmind-labor-map.png)
+
+选择**领域全图**，试试搜“加班费”，点击第四十四条查看原文和相邻节点。也可以直接输入“劳动法第44条”。图谱浏览覆盖全部文件，当前多轮问答仅处理合同签订与交付。
 
 在仓库根目录运行，要求 Python 3.10+。命令行演示只需 Python 标准库。
 
@@ -31,8 +37,8 @@ python -m graphmind serve
 
 **怎样读图**
 
-- **本轮路径**展示这次查询实际经过的关系。绿色节点代表情形，蓝色代表条文，金色代表法律。上图中，第十六条直接支持回复，第八十一条是相关资料。点击节点可查看关系、摘要和来源版本，再点出处链接可打开原文。
-- **[领域全图](docs/assets/graphmind-knowledge-graph.png)** 展示离线样例的全部节点。还需追问时，图中的条文仅供浏览。得到答复后切回全图，本轮路径以外的内容变灰。切换视图不改变回答或引用。
+- **本轮路径**展示这次查询实际经过的关系。绿色节点代表情形，蓝色代表条文，金色代表法律。上图中，第十六条直接支持回复，第八十一条是相关资料。点击节点可查看关系、条文原文和来源版本，再点出处链接可打开原文。
+- **[领域全图](docs/assets/graphmind-knowledge-graph.png)** 按文件聚类，中心是跨文件的议题、主体与概念。点节点可查看入边与出边，按相邻节点分页。检索结果和浏览路径独立于当前对话，见[加班费示例](docs/assets/graphmind-overtime.png)。
 - **会话事件图**展示当前用户陈述的事件。例如下图中，“昨天”和“下个月”分别是通知发出和涉及的时间。这些陈述只在本次对话中使用，不会写入公共图谱。
 
 点击**到岗通知**，再点会话事件图上的节点，页面会高亮这条事件的出处。点击**多事件与更正**，展开“已替换的记录”，可以核对原来的说法和本轮采用的说法。选择**自己输入**可从空白会话开始。切到 NLP 图谱，输入“指令微调”可验证别名检索。
@@ -42,6 +48,7 @@ python -m graphmind serve
 ### 图谱接口与证据范围
 
 - `GET /api/graph/labor_rights` 只读取已构建的领域快照。`POST /api/dialogue` 在 `current.evidence_graph` 返回本轮子图。两个接口复用相同的节点 ID 和有向边。每条边保留 `left`、`predicate`、`right` 和来源 `sources`。
+- `GET /api/map/labor_rights` 返回绘图用的节点和边，边的两个数字是节点数组的下标。`GET /api/explore/labor_rights?term=工伤认定` 查找中心节点和一跳关系。也可传 `node_id` 替代 `term`，用 `offset`、`limit` 翻页。相似检索只列候选。
 - [通用检索层](graphmind/query.py) 根据领域指定的关系取出直接关联的节点，再沿可选关系补充一跳上下文。劳动领域用 `REFERENCES` 找条文，用 `PART_OF` 找所属法律。法律节点只用于说明出处，不增加回答的独立依据数。
 - `current.support_ids` 标出实际支撑回答的条文，属于 `current.evidence` 的子集。追问、冲突、单独记录事件和缺少依据时，返回空的证据子图。更正事实后按新条件重新查询。
 
@@ -67,7 +74,7 @@ python -m graphmind analyze "上个月我在武汉入职，后来我加班了三
 
 **接口与回放**　`analyze` 每个参数是一轮，输出最终一轮的 JSON。网页调用 `POST /api/dialogue`，提交 `{"domain":"labor_rights","messages":["我没有合同","不清楚"]}`，响应的 `current` 与命令行同构。运行服务后可在 `/openapi.json` 查看字段定义。
 
-- 对话区只读取 `history` 和 `current.message` 作为助手回复。候选标签、证据与事件保留在独立字段中。领域可实现 `answer(topic, evidence)` 返回面向用户的答复。劳动合同示例使用与条文摘要绑定的预写答复，缺少支撑该答复的条文时会保留不确定性。
+- 对话区只读取 `history` 和 `current.message` 作为助手回复。候选标签、证据与事件保留在独立字段中。领域可实现 `answer(topic, evidence)` 返回面向用户的答复。劳动合同示例使用与条文版本和正文绑定的预写答复，缺少支撑该答复的条文时会保留不确定性。
 
 - `intent` 表示本轮关注的问题。`situation.events` 保存当前事件，`turn` 从 1 开始。`source.start` 与 `source.end` 按原始消息的 Unicode 码点计数，从 0 开始、左闭右开，可用 `messages[turn-1][start:end]` 还原原句。
 - `who` 保留原称呼、角色和会话内规范名，如“单位”和“公司”关联到同一主体。未提到的细节留空，时间按原文保留。`when.occurred`、`effective`、`duration` 分别记录发生时间、涉及时间与持续时间。
@@ -80,7 +87,7 @@ python -m graphmind analyze "上个月我在武汉入职，后来我加班了三
 | --- | --- |
 | 公共构建与索引 | 领域提供实体、关系、来源和允许的类型。按领域、类型和规范名称生成节点 ID。合并重复记录的出处，保留孤立节点。遇到缺失端点、同名歧义或描述冲突时隔离记录。 |
 | NLP 适配器 | 读取 `nlp_knowledge_base.py` 中的 246 个实体和 374 条手工声明关系。372 条进入快照，其中 1 条经唯一别名解析。CBOW 与 Skip-gram 缺少端点，2 条关系待核对。保留 16 个孤立节点。该口径与 2.0 的扩展 CSV 不同，未导入生成器扩充的关系。 |
-| 劳动权益适配器 | 手工整理[《中华人民共和国劳动合同法》2012 年修正文本](https://fgk.chinatax.gov.cn/zcfgk/c100009/c5193025/content.html)第十条、第十六条、第八十一条的摘要，建立 3 个情境、3 个条文和 1 部法律，共 7 个节点、4 条引用关系和 3 条归属关系。保留出版页面、版本和条号。 |
+| 劳动权益适配器 | [通用流水线](graphmind/pipeline.py)负责原始文件校验、片段检查与表格导出。[领域解析器](graphmind/domains/labor_corpus.py)负责章条切分、文件版本、词表、议题与引用识别。125 条明确援引关系中有 42 条跨文件。详见[数据说明](data/labor_rights/README.md)。 |
 | 事件理解 | 支持同一段任职内的入职、工作、加班、离职、到岗通知、持有合同、签约与取得文本。仅识别适配器覆盖的中文句式。 |
 | 追问与更正 | 限于同一份合同的签订和交付。按能区分的候选对数选问题，最多问两次。每轮重新筛选候选和查询证据。冲突、未知或缺少依据时不输出推断性结论。 |
 | 2.0 兼容 | 新旧查询共享原有字符 n-gram 和余弦相似度实现。相似结果只作候选，劳动情境沿明确的图谱关系取证。2.0 的 FastAPI 入口和已有图数据库保持独立。 |
@@ -93,14 +100,15 @@ python -m graphmind analyze "上个月我在武汉入职，后来我加班了三
 python -m graphmind chat "我手上没有劳动合同" "我没签合同" "不对，签过，但公司没给我一份"
 python -m graphmind lookup "指令微调"
 python -m graphmind audit --domain nlp
-python -m graphmind audit --domain labor_rights --output output/snapshots
+python -m graphmind lookup --domain labor_rights 加班费
+python -m graphmind audit --domain labor_rights --output output/snapshots --tables output/labor_tables
 ```
 
-只有指定 `--output` 才导出快照，路径为 `<目录>/<领域>/<内容摘要>.json`。相同内容重复导出会复用原文件。快照包含实体、关系、出处、隔离记录与统计信息。
+只有指定 `--output` 才导出快照，路径为 `<目录>/<领域>/<内容摘要>.json`。相同内容重复导出会复用原文件。快照包含实体、关系、出处、隔离记录与统计信息。另可用 `--tables` 指定表格目录，导出节点、关系、来源和版本。存在隔离记录时先复核再发布表格。
 
 **接入新领域**
 
-1. 在 [领域目录](graphmind/domains) 提供 `Dataset`，注册到 `LOADERS` 即可使用 `audit` 和 `lookup`。只做概念检索的 NLP 领域不启用事件处理。
+1. 在 [领域目录](graphmind/domains) 提供 `Dataset`，注册到 `LOADERS` 即可使用 `audit` 和 `lookup`。原始文件可通过 [ingest](graphmind/pipeline.py) 进入公共构建流程，领域提供分段与抽取函数。参考[设备手册示例](tests/test_graphmind_corpus.py)。只做概念检索的 NLP 领域不启用事件处理。
 2. 需要事件能力时，参考 [劳动事件适配器](graphmind/domains/labor_events.py) 声明 `EventSchema`、允许的角色、关系和可更新条件。由领域解析器返回 `Extraction`。每个分句对应 `Frame`，关系 `Connection` 用本轮从 0 开始的事件下标连接两端。
 3. 在 [对话策略](graphmind/dialogue.py) 中提供候选条件、追问与冲突检查，将具体策略注册到 `POLICIES` 后即可使用 `analyze --domain` 和对话接口。[通用事件层](graphmind/events.py) 校验原文、角色与关系，管理会话内版本，向追问流程提供条件。网页示例仍针对劳动权益。
 4. [回归用例](tests/test_graphmind_events.py) 中的设备重启示例用同一套事件层和对话流程检索设备手册。该用例用于验证适配接口，未注册为产品领域。规则用例通过率不代表真实场景抽取准确率。
