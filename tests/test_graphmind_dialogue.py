@@ -119,3 +119,44 @@ def test_short_answer_does_not_bind_across_a_change_of_subject(index):
     assert session.pending is None
     turn = session.step("没有")
     assert turn.facts == {} and not turn.evidence
+
+
+@pytest.mark.parametrize(
+    "statement, expected",
+    [
+        ("我没签合同", "一个月内"),
+        ("我签了合同，但公司没给我一份", "直接找人事"),
+        ("我签了合同，拿到了", "保管好"),
+    ],
+)
+def test_reply_answers_the_question_without_exposing_retrieval(
+    index, statement, expected
+):
+    turn = Conversation(index, ContractPolicy()).step(statement)
+    assert turn.status == "references" and turn.hypotheses and turn.evidence
+    assert expected in turn.message
+    assert turn.hypotheses[0] not in turn.message
+    assert all(node.name not in turn.message for node in turn.evidence)
+    assert "可查阅" not in turn.message
+
+
+def test_related_article_alone_cannot_unlock_the_delivery_answer():
+    data = labor_rights.dataset()
+    incomplete = replace(
+        data,
+        relations=tuple(r for r in data.relations if r.right != "第十六条"),
+    )
+    turn = Conversation(Index(build(incomplete)), ContractPolicy()).step(
+        "我签了合同，但公司没给我一份"
+    )
+    assert turn.status == "missing_evidence" and not turn.evidence
+    assert "各留一份" not in turn.message
+    assert "生成" not in turn.message
+
+
+def test_notice_is_answered_without_a_logging_message(index):
+    turn = Conversation(index, ContractPolicy()).step(
+        "老板让我下个月不用来了，这算辞退吗？"
+    )
+    assert "不能确定" in turn.message and "已记录" not in turn.message
+    assert turn.situation.events and not turn.evidence

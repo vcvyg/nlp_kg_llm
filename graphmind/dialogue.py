@@ -39,6 +39,8 @@ class Policy(Protocol):
 
 @dataclass(frozen=True)
 class Turn:
+    """Only message is conversational text. Other fields support inspection."""
+
     status: str
     message: str
     facts: dict[str, bool | None]
@@ -131,11 +133,21 @@ class Conversation:
         }
         if not unknown and len(possible) == 1:
             evidence = self.index.references(topics[0], self.policy.predicate)
-            if not evidence:
-                return decision("missing_evidence", "没有可核对的依据，暂不生成结论。")
-            return decision(
-                "references", f"可查阅与「{topics[0]}」相关的资料。", evidence
-            )
+            # A domain can phrase a supported answer or decline insufficient evidence.
+            # The generic fallback uses evidence content, never a search instruction.
+            answer = getattr(self.policy, "answer", None)
+            message = ""
+            if evidence:
+                message = (
+                    answer(topics[0], evidence)
+                    if answer
+                    else "\n".join(node.description or node.name for node in evidence)
+                )
+            if not message:
+                return decision(
+                    "missing_evidence", "我暂时没法确认这种情况该怎么处理。"
+                )
+            return decision("references", message, evidence)
 
         # Choose the fact separating the most remaining pairs. Policy order breaks ties.
         def separation(field):
@@ -158,5 +170,5 @@ class Conversation:
             return decision("clarify", self.policy.questions[self.pending])
         return decision(
             "uncertain",
-            "现有信息不足以区分这些情形，暂不选择依据。可以直接补充或更正事实。",
+            "现在还不能确定是哪种情况。等你确认了刚才提到的细节，我们再接着看。",
         )

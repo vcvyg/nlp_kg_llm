@@ -48,7 +48,15 @@ def test_workbench_contract():
             response = await client.post("/api/dialogue", json={"messages": messages})
             assert response.status_code == 200
             assert "第十条" not in response.text
-            assert response.json()["current"]["changed"] == ["signed"]
+            payload = response.json()
+            assert payload["history"][0].endswith("吗？")
+            assert "一个月内" in payload["history"][1]
+            assert "各留一份" in payload["current"]["message"]
+            assert payload["current"]["hypotheses"] == ["已签未取得文本"]
+            for reply in [*payload["history"], payload["current"]["message"]]:
+                assert "可查阅" not in reply and "相关的资料" not in reply
+                assert "未订立书面合同" not in reply and "已签未取得文本" not in reply
+            assert payload["current"]["changed"] == ["signed"]
             assert len(response.json()["current"]["evidence"]) == 2
             fresh = await client.post("/api/dialogue", json={"messages": messages[:1]})
             assert fresh.json()["pending"] == "signed"

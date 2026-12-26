@@ -3,7 +3,7 @@
 from typing import ClassVar
 
 from graphmind.dialogue import Hypothesis
-from graphmind.knowledge import Dataset, Entity, Relation, Source
+from graphmind.knowledge import Dataset, Entity, Node, Relation, Source
 
 from .labor_events import SCHEMA, observe
 
@@ -18,6 +18,24 @@ TOPICS = {
     "未订立书面合同": ("第十条",),
     "已签未取得文本": ("第十六条", "第八十一条"),
     "合同文本持有": ("第十六条",),
+}
+
+
+# A response is tied to the specific summary it relies on. Supporting material
+# (e.g. enforcement provisions) is available separately in the review panel.
+ANSWERS = {
+    "未订立书面合同": (
+        "第十条",
+        "如果你已经开始上班，公司应在用工之日起一个月内和你签好书面劳动合同。你可以先问问人事，具体哪天能签。",
+    ),
+    "已签未取得文本": (
+        "第十六条",
+        "你和公司应该各留一份签好的劳动合同。你可以直接找人事要自己那份，拿到后核对一下双方的签字或盖章。",
+    ),
+    "合同文本持有": (
+        "第十六条",
+        "你和公司应该各留一份劳动合同。你已经拿到了自己的那份，保管好就行。",
+    ),
 }
 
 
@@ -49,8 +67,8 @@ class ContractPolicy:
     domain = "labor_rights"
     predicate = "REFERENCES"
     questions: ClassVar[dict[str, str]] = {
-        "signed": "你和公司双方签过这份书面劳动合同吗？",
-        "received": "签完后，你拿到自己那一份合同文本了吗？",
+        "signed": "你和公司都在这份劳动合同上签过字或盖过章吗？",
+        "received": "签完以后，你拿到自己那份合同了吗？",
     }
     hypotheses = (
         Hypothesis("未订立书面合同", {"signed": False}),
@@ -61,7 +79,18 @@ class ContractPolicy:
     parse = staticmethod(observe)
 
     @staticmethod
+    def answer(topic: str, evidence: tuple[Node, ...]) -> str:
+        article, reply = ANSWERS[topic]
+        if any(
+            n.name == article and n.description == ARTICLES[article] for n in evidence
+        ):
+            return reply
+        return ""
+
+    @staticmethod
     def check(facts):
         if facts.get("signed") is False and facts.get("received") is True:
-            return "你说没签过，但收到了文本。请确认是草稿还是双方签过的同一份合同，再一起说明两项情况。"
+            return (
+                "你说还没签过，但已经拿到了合同。你拿到的是草稿，还是双方都签过的那份？"
+            )
         return ""

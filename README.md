@@ -25,6 +25,10 @@ python -m pip install fastapi uvicorn
 python -m graphmind serve
 ```
 
+左侧只显示用户对话、必要的追问和直接答复。选择**合同去向**，依次点击“我没签合同”和“不对，签过，但公司没给我一份”，观察答复如何随更正而变化。右侧保留条件、候选情形、条文出处和可展开的 5W1H 记录。手机上分析区排在对话下方。
+
+![用户更正后，左边直接回答如何拿到合同，右边更新条文与事件](docs/assets/graphmind-contract-revision.png)
+
 点击**到岗通知**，再点事件下方的原句，页面会高亮这条事件的出处。点击**多事件与更正**，展开“已替换的记录”，可以核对原来的说法和本轮采用的说法。选择**自己输入**可从空白会话开始。切到 NLP 图谱，输入“指令微调”可验证别名检索。
 
 ![到岗通知的 5W1H 事件和原文定位](docs/assets/graphmind-5w1h.png)
@@ -50,6 +54,8 @@ python -m graphmind analyze "上个月我在武汉入职，后来我加班了三
 第二个例子第一轮记录入职、加班、未签合同。“后来”支持入职在加班之前。第二轮更新签约记录，补充未拿到文本，保留入职、加班及其先后关系。检索依据由第十条更新为第十六条和第八十一条。若两种说法在同一轮出现且互相矛盾，整轮不写入情境，也不沿用旧引用。
 
 **接口与回放**　`analyze` 每个参数是一轮，输出最终一轮的 JSON。网页调用 `POST /api/dialogue`，提交 `{"domain":"labor_rights","messages":["我没有合同","不清楚"]}`，响应的 `current` 与命令行同构。运行服务后可在 `/openapi.json` 查看字段定义。
+
+- 对话区只读取 `history` 和 `current.message` 作为助手回复。候选标签、证据与事件保留在独立字段中。领域可实现 `answer(topic, evidence)` 返回面向用户的答复。劳动合同示例使用与条文摘要绑定的预写答复，缺少支撑该答复的条文时会保留不确定性。
 
 - `intent` 表示本轮关注的问题。`situation.events` 保存当前事件，`turn` 从 1 开始。`source.start` 与 `source.end` 按原始消息的 Unicode 码点计数，从 0 开始、左闭右开，可用 `messages[turn-1][start:end]` 还原原句。
 - `who` 保留原称呼、角色和会话内规范名，如“单位”和“公司”关联到同一主体。未提到的细节留空，时间按原文保留。`when.occurred`、`effective`、`duration` 分别记录发生时间、涉及时间与持续时间。

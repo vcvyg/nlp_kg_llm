@@ -52,7 +52,9 @@ form+small{display:block;margin-top:10px}
 .edge span{font:12px monospace;color:var(--soft)}
 #results,#timeline{overflow-wrap:anywhere}
 #scenarios{margin-bottom:-9px}
-#timeline h3{font-size:16px}
+#eventFocus{font-size:14px;color:var(--ink)}
+#eventFocus>summary{font-size:15px;font-weight:650}
+#eventCount{margin-left:8px;font-weight:400}
 .event{position:relative;margin:17px 0 0 5px;padding:0 0 5px 17px;border-left:1px solid #bfd8cf}
 .event:before{position:absolute;top:9px;left:-5px;content:"";background:var(--green);width:9px;height:9px;border-radius:50%}
 .event dl{display:grid;grid-template-columns:4.4em 1fr;gap:4px 10px;font-size:14px;margin:9px 0}
@@ -104,18 +106,20 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
     <div id="choices" class="tools"></div>
     <form id="talk"><input id="text" maxlength="300" required placeholder="说说发生了什么…" aria-label="补充事实"><button class="primary">发送</button></form>
     <small>本机规则演示 · 最多 8 轮 · 请勿输入个人信息</small>
-    <section id="timeline" class="block" aria-live="polite"></section>
    </article>
    <aside aria-live="polite">
     <div class="row"><h2>本轮判断</h2><span id="status" class="tag"></span></div>
     <p id="intent" class="muted"></p>
-    <div id="eventFocus"></div>
     <div id="contractFocus">
-    <div class="block" id="facts"></div>
-    <div class="block"><h3>当前候选情形</h3><div id="topics" class="tools"></div></div>
-    <div class="block"><h3>本轮可核对的条文</h3><div id="sources"></div></div>
+     <div class="block" id="facts"></div>
+     <div class="block"><h3>当前候选情形</h3><div id="topics" class="tools"></div></div>
+     <div class="block"><h3>本轮可核对的条文</h3><div id="sources"></div></div>
     </div>
-    <p class="muted">仅展示用户陈述或检索到的条文摘要，不判断个案。</p>
+    <details id="eventFocus" class="block" hidden>
+     <summary>5W1H · 情境事件<small id="eventCount"></small></summary>
+     <div id="timeline"></div>
+    </details>
+    <p class="muted">条文摘要仅供参考，不能据此判定个案。</p>
    </aside>
   </div>
  </section>
@@ -172,10 +176,8 @@ function reveal(event){
 function renderEvents({events,links,superseded}){
  const panel=el('timeline')
  panel.replaceChildren()
- const head=add(panel,'div','','row')
- add(head,'h3','5W1H · 情境事件')
- add(head,'small',events.length+' 条当前记录')
- if(!events.length)add(panel,'p','还没有可确认的事件。','muted')
+ el('eventFocus').hidden=!events.length
+ el('eventCount').textContent=events.length+' 条当前记录'
  const origin={stated:'本人陈述',reported:'转述',inferred:'推测'}
  const polarity={affirmed:'肯定',denied:'否定',unknown:'不清楚'}
  function quote(parent,event){
@@ -228,15 +230,14 @@ async function talk(next){
   thread.replaceChildren()
   messages.forEach((msg,i)=>{
    add(thread,'div',msg,'speech mine')
-   add(thread,'div',history[i]||t.message,'speech')
+   add(thread,'div',i===messages.length-1?t.message:history[i],'speech')
   })
   thread.scrollTop=thread.scrollHeight
   el('status').textContent=statuses[t.status]
   el('intent').textContent=t.intent?'本轮关注 · '+t.intent:'本轮没有识别出支持的情境。'
   const focus=t.status==='recorded'
   el('contractFocus').hidden=focus
-  const host=focus?el('eventFocus'):el('talk').parentElement
-  host.append(el('timeline'))
+  el('eventFocus').open=focus || t.situation.links.length>0
   renderEvents(t.situation)
   const facts=el('facts')
   facts.replaceChildren()
@@ -261,12 +262,13 @@ async function talk(next){
    add(card,'p',n.description)
    add(card,'small','资料版本 '+ref.version)
   }
-  const options=t.status==='recorded'?['我没签劳动合同','我签了合同，但没拿到副本']:
+  const options=t.status==='recorded'?[]:
    pending==='signed'?['我没签合同','签过','签过，但公司没给我一份','不清楚']:
    pending==='received'?['我拿到了','公司没给我一份','不知道']:
    t.facts.signed===false?['不对，签过，但公司没给我一份','签过，我拿到了']:
-   ['我没签合同','签过，但公司没给我一份','签过，我拿到了']
+   t.status==='references'?[]:['我没签合同','签过，但公司没给我一份','签过，我拿到了']
   const choices=el('choices')
+  choices.hidden=!options.length
   choices.replaceChildren()
   for(const text of options)chip(choices,text,()=>talk([...messages,text]))
  }catch(e){report(e)}
@@ -332,6 +334,7 @@ el('blank').onclick=()=>{
  messages=[]
  for(const id of ['thread','choices','timeline','facts','topics','sources','intent','error'])el(id).replaceChildren()
  el('contractFocus').hidden=true
+ el('eventFocus').hidden=true
  el('status').textContent='等待输入'
  el('text').value=''
  el('text').focus()

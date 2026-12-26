@@ -32,7 +32,7 @@ SCHEMA = EventSchema(
     frozenset({"before", "causes"}),
 )
 
-UNSUPPORTED = "暂时只能识别同一段任职中的合同、入离职、加班和到岗通知。请用简短陈述，换一份合同请重开。"
+UNSUPPORTED = "这段话我没太听明白。能先说说你在这家公司遇到的事吗？如果涉及另一份合同，请另开一段对话。"
 _CONTRACT = r"(?:这份|一份)?(?:书面)?(?:劳动)?合同(?:文本|副本)?"
 _TIME = (
     r"(?:(?:\d{4}年|去年|今年|明年)?\d{1,2}月(?:\d{1,2}[日号])?"
@@ -300,11 +300,11 @@ def observe(text: str, pending: str | None, started: bool) -> Observation:
             {},
             extraction=extraction,
             intent="是否结束用工" if asks_termination else "到岗通知",
-            record_only="已记录通知原话。仅凭这句话还无法判断是否结束用工，也可能是暂时不用到岗。",
+            record_only="单凭这句话还不能确定公司要辞退你，也可能只是暂时不用上班。建议再跟对方确认一下，之后还需不需要回来上班。",
         )
     return Observation(
         {},
         extraction=extraction,
         intent="任职经历",
-        record_only="已记录你的陈述。可以继续补充签合同、拿到文本或收到通知的情况。",
+        record_only="你可以接着说说，公司有没有和你签过劳动合同，或者后来又通知了你什么。",
     )
