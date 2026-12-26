@@ -1,0 +1,363 @@
+[
+  {
+    "question": "什么是Transformer",
+    "entities": [
+      "Transformer"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "BERT可以用于什么任务",
+    "entities": [
+      "BERT"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "BLEU是什么",
+    "entities": [
+      "BLEU"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "GPT和BERT有什么区别",
+    "entities": [
+      "BERT",
+      "GPT"
+    ],
+    "intent": "comparison",
+    "tools": [
+      "search_entity",
+      "search_entity",
+      "find_relation_path",
+      "get_neighbors",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "注意力机制有什么作用",
+    "entities": [
+      "注意力机制"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "词向量是什么",
+    "entities": [
+      "词向量"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "命名实体识别属于什么任务",
+    "entities": [
+      "命名实体识别"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "语言模型的作用是什么",
+    "entities": [
+      "语言模型"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是知识图谱",
+    "entities": [
+      "知识图谱"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "文本分类常用什么模型",
+    "entities": [
+      "文本分类"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "LSTM解决了什么问题",
+    "entities": [
+      "LSTM"
+    ],
+    "intent": "inventor",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "Seq2Seq模型包含哪两部分",
+    "entities": [
+      "Seq2Seq"
+    ],
+    "intent": "contains",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "词袋模型有什么缺点",
+    "entities": [
+      "词袋模型"
+    ],
+    "intent": "characteristic",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "TF-IDF中TF代表什么",
+    "entities": [
+      "TF-IDF"
+    ],
+    "intent": "general",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "Word2Vec包含哪两种架构",
+    "entities": [
+      "Word2Vec"
+    ],
+    "intent": "contains",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是停用词",
+    "entities": [],
+    "intent": "definition",
+    "tools": [
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "文本摘要主要分为哪两类",
+    "entities": [
+      "文本摘要"
+    ],
+    "intent": "general",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "常见的中文分词工具有哪些",
+    "entities": [
+      "分词"
+    ],
+    "intent": "general",
+    "tools": [
+      "search_entity",
+      "multi_hop_query",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是交叉熵损失函数",
+    "entities": [
+      "交叉熵损失"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "如何防止深度学习模型过拟合",
+    "entities": [
+      "深度学习",
+      "过拟合"
+    ],
+    "intent": "evolution",
+    "tools": [
+      "search_entity",
+      "search_entity",
+      "get_neighbors",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "隐马尔可夫模型常用于什么",
+    "entities": [
+      "隐马尔可夫模型"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "CRF的全称是什么",
+    "entities": [
+      "条件随机场"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是信息抽取",
+    "entities": [],
+    "intent": "definition",
+    "tools": [
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "知识图谱有哪些应用场景",
+    "entities": [
+      "知识图谱"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "multi_hop_query",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "图神经网络主要处理什么数据",
+    "entities": [
+      "前馈神经网络"
+    ],
+    "intent": "general",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是Zero-shot学习",
+    "entities": [
+      "少样本学习",
+      "深度学习"
+    ],
+    "intent": "definition",
+    "tools": [
+      "search_entity",
+      "search_entity",
+      "get_neighbors",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "ROUGE指标常用于评价什么任务",
+    "entities": [
+      "ROUGE"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "什么是知识融合",
+    "entities": [],
+    "intent": "definition",
+    "tools": [
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "自注意力机制能解决什么问题",
+    "entities": [
+      "自注意力机制"
+    ],
+    "intent": "contains",
+    "tools": [
+      "search_entity",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  },
+  {
+    "question": "微调在自然语言处理中有什么作用",
+    "entities": [
+      "自然语言处理",
+      "微调"
+    ],
+    "intent": "application",
+    "tools": [
+      "search_entity",
+      "search_entity",
+      "get_neighbors",
+      "get_neighbors",
+      "semantic_search"
+    ]
+  }
+]

@@ -1,0 +1,83 @@
+"""Optional localhost workbench. Indexes are shared, conversations are not."""
+
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, StrictStr
+
+from .dialogue import Conversation
+from .domains import LOADERS
+from .domains.labor_rights import ContractPolicy
+from .knowledge import build
+from .query import Index
+
+
+class DialogueInput(BaseModel):
+    messages: list[StrictStr]
+
+
+class SearchInput(BaseModel):
+    term: StrictStr
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="GraphMind · 本机实验台", docs_url=None, redoc_url=None)
+    indexes = {name: Index(build(load())) for name, load in LOADERS.items()}
+    html = Path(__file__).with_name("workbench.html").read_text(encoding="utf-8")
+
+    @app.get("/", response_class=HTMLResponse)
+    def home():
+        return html
+
+    @app.get("/api/audit")
+    def audit():
+        return {
+            name: {
+                "version": idx.snapshot.version,
+                "stats": idx.snapshot.stats,
+                "issues": [asdict(i) for i in idx.snapshot.issues],
+            }
+            for name, idx in indexes.items()
+        }
+
+    @app.post("/api/dialogue")
+    def dialogue(payload: DialogueInput):
+        if not 1 <= len(payload.messages) <= 8 or any(
+            not t.strip() or len(t) > 300 for t in payload.messages
+        ):
+            raise HTTPException(400, "请提交 1 至 8 条非空陈述，每条不超过 300 字。")
+        session = Conversation(indexes["labor_rights"], ContractPolicy())
+        turns = [session.step(t) for t in payload.messages]
+        # Previous turns retain their messages, never superseded references.
+        return {
+            "history": [t.message for t in turns[:-1]],
+            "current": asdict(turns[-1]),
+            "pending": session.pending if turns[-1].status == "clarify" else None,
+        }
+
+    @app.post("/api/lookup")
+    def lookup(payload: SearchInput):
+        if not payload.term.strip() or len(payload.term) > 100:
+            raise HTTPException(400, "请输入 1 至 100 字的检索词。")
+        idx = indexes["nlp"]
+        return [
+            {
+                "name": hit.node.name,
+                "description": hit.node.description,
+                "method": hit.method,
+                "score": round(hit.score, 4),
+                "neighbors": [
+                    {
+                        "predicate": edge.predicate,
+                        "target": other.name,
+                        "sources": edge.sources,
+                    }
+                    for edge, other in idx.neighbors(hit.node.id)
+                ],
+            }
+            for hit in idx.lookup(payload.term)
+        ]
+
+    return app

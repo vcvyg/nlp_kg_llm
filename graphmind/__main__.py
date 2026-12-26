@@ -1,0 +1,87 @@
+"""Run the pilot from the repository root with python -m graphmind."""
+
+import argparse
+import json
+from pathlib import Path
+
+from .dialogue import Conversation
+from .domains import LOADERS
+from .domains.labor_rights import ContractPolicy
+from .knowledge import build
+from .query import Index
+
+
+def chat(index, texts):
+    session = Conversation(index, ContractPolicy())
+    print("劳动合同文本 · 仅供核对条文，不判断个案。")
+    for text in texts:
+        result = session.step(text)
+        print(f"\n> {text}\n[{result.status}] {result.message}")
+        if result.changed:
+            print("已更正", *result.changed, "· 以本轮检索为准")
+        for node in result.evidence:
+            source = node.sources[0]
+            print(f"  {source.locator}（摘要） {node.description}\n  {source.document}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(required=True, dest="command")
+    audit = commands.add_parser("audit", help="检查领域数据，默认不写文件")
+    audit.add_argument("--domain", choices=LOADERS, default="nlp")
+    audit.add_argument("--output", type=Path, help="按领域和版本导出 JSON 快照")
+    query = commands.add_parser("lookup", help="查名称、别名或相似候选")
+    query.add_argument("term")
+    query.add_argument("--domain", choices=LOADERS, default="nlp")
+    talk = commands.add_parser("chat", help="每个参数代表一轮劳动合同陈述")
+    talk.add_argument("messages", nargs="+")
+    commands.add_parser("demo", help="演示跨领域构建、追问与更正")
+    serve = commands.add_parser("serve", help="启动本机演示页，需要 fastapi 和 uvicorn")
+    serve.add_argument("--port", type=int, default=8013)
+    args = parser.parse_args()
+    if args.command == "serve":
+        import uvicorn
+
+        from .web import create_app
+
+        uvicorn.run(create_app(), host="127.0.0.1", port=args.port, access_log=False)
+        return
+    if args.command == "demo":
+        snapshots = {name: build(loader()) for name, loader in LOADERS.items()}
+        for name, snap in snapshots.items():
+            print(
+                f"{name} · {len(snap.nodes)} 个节点，{len(snap.edges)} 条边，{len(snap.issues)} 条待核对"
+            )
+        hit = Index(snapshots["nlp"]).lookup("指令微调")[0]
+        print("指令微调 →", hit.node.name, f"({hit.method})")
+        chat(
+            Index(snapshots["labor_rights"]),
+            ["我手上没有劳动合同", "我没签合同", "不对，签过，但公司没给我一份"],
+        )
+        return
+    if args.command == "chat":
+        chat(Index(build(LOADERS["labor_rights"]())), args.messages)
+        return
+    snapshot = build(LOADERS[args.domain]())
+    if args.command == "audit":
+        print(snapshot.domain, snapshot.version)
+        print(json.dumps(snapshot.stats, ensure_ascii=False, indent=2))
+        for issue in snapshot.issues:
+            print(issue.reason, issue.detail, issue.source.locator)
+        if args.output:
+            print(snapshot.export(args.output))
+    else:
+        index = Index(snapshot)
+        hits = index.lookup(args.term)
+        if not hits:
+            print("没有找到候选。")
+        for hit in hits:
+            print(
+                f"[{hit.method} {hit.score:.3f}] {hit.node.name}  {hit.node.description}"
+            )
+            for edge, node in index.neighbors(hit.node.id):
+                print(f"  {edge.predicate} → {node.name}（{edge.sources[0].locator}）")
+
+
+if __name__ == "__main__":
+    main()

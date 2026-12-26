@@ -1,0 +1,64 @@
+"""Immutable-snapshot lookup. A similarity hit is only a search candidate."""
+
+from collections import defaultdict
+from dataclasses import dataclass
+
+from .knowledge import Edge, Node, Snapshot, key
+from .text import cosine, vectorize
+
+
+@dataclass(frozen=True)
+class Hit:
+    node: Node
+    method: str
+    score: float
+
+
+class Index:
+    def __init__(self, snapshot: Snapshot):
+        self.snapshot = snapshot
+        self.nodes = {n.id: n for n in snapshot.nodes}
+        self.names = defaultdict(set)
+        self.aliases = defaultdict(set)
+        self.outgoing = defaultdict(list)
+        self.vectors = {}
+        for node in snapshot.nodes:
+            self.names[key(node.name)].add(node.id)
+            for alias in node.aliases:
+                self.aliases[key(alias)].add(node.id)
+            self.vectors[node.id] = vectorize(
+                " ".join((node.name, *node.aliases, node.description))
+            )
+        for edge in snapshot.edges:
+            self.outgoing[edge.left].append(edge)
+
+    def lookup(self, text: str, limit: int = 5) -> list[Hit]:
+        term = key(text)
+        if not term or limit <= 0:
+            return []
+        for method, mapping in (("name", self.names), ("alias", self.aliases)):
+            if ids := mapping.get(term):
+                return [Hit(self.nodes[i], method, 1.0) for i in sorted(ids)[:limit]]
+        query = vectorize(term)
+        scores = [
+            Hit(node, "ngram", cosine(query, self.vectors[node.id]))
+            for node in self.snapshot.nodes
+        ]
+        scores.sort(key=lambda h: (-h.score, h.node.name))
+        return [h for h in scores[:limit] if h.score > 0]
+
+    def neighbors(
+        self, node_id: str, predicate: str | None = None
+    ) -> list[tuple[Edge, Node]]:
+        return [
+            (edge, self.nodes[edge.right])
+            for edge in self.outgoing.get(node_id, ())
+            if predicate is None or predicate == edge.predicate
+        ]
+
+    def references(self, name: str, predicate: str) -> tuple[Node, ...]:
+        # Never silently promote a similarity suggestion to a grounded answer.
+        ids = self.names.get(key(name), set())
+        if len(ids) != 1:
+            return ()
+        return tuple(node for _, node in self.neighbors(next(iter(ids)), predicate))

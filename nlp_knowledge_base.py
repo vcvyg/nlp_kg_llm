@@ -746,4 +746,5 @@ _add_entity_if_missing("数据抓取", "Task", "借助程序在网络汪洋中�
 
 ENTITIES.extend(_additional_entities)
 
-print(f"Loaded {len(ENTITIES)} core entities and {len(RELATIONS)} valid relations.")
+if __name__ == "__main__":
+    print(f"Loaded {len(ENTITIES)} core entities and {len(RELATIONS)} declared relations.")

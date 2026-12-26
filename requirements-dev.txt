@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Run the existing NER benchmarks and the offline pilot test suite.
+scikit-learn
+pytest
+httpx>=0.24

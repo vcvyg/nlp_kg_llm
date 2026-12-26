@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GraphMind · 问答实验台</title>
+<style>
+:root{--ink:#192f33;--soft:#5a6f72;--line:#d9e3e0;--green:#10695c;--mint:#e7f5ee;--paper:#fff;--warn:#864512}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f5;color:var(--ink);font:15px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main,header{width:min(1090px,93%);margin:auto}
+header,nav,.row,.flex,.tools,form{display:flex;align-items:center;gap:10px}
+header{padding:21px 0;border-bottom:1px solid var(--line);justify-content:space-between}
+svg{display:block}
+strong{font-size:20px;letter-spacing:-.5px}
+small,.muted{color:var(--soft);font-size:13px}
+nav{gap:4px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:9px;padding:7px 13px}
+button:hover,button[aria-pressed=true]{background:var(--mint);color:var(--green);border-color:#afd6ca}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #de9c57;outline-offset:2px}
+nav button{border:1px solid transparent;font-weight:600;font-size:14px}
+main{padding:38px 0 70px}
+h1,h2,h3,p{margin:0}
+h1{font:700 clamp(24px,3vw,34px)/1.4 system-ui,sans-serif;letter-spacing:-.7px}
+h2{font-size:17px}
+h3{font-size:15px}
+p{margin-top:5px}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-top:26px;align-items:start}
+article,aside{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:24px;min-width:0;box-shadow:0 6px 20px #15352e04}
+.row{justify-content:space-between}
+.flex,.tools{flex-wrap:wrap}
+.tools{gap:8px;margin:16px 0 12px}
+.tools button,.row button{font-size:13px;padding:6px 11px}
+.tag,.flag{color:var(--green);font-size:12px;font-weight:600;background:var(--mint);border-radius:6px;padding:4px 9px}
+.flag{background:#fff1dc;color:var(--warn)}
+#thread{margin:18px 0 0;max-height:430px;overflow:auto;min-height:164px}
+.speech{border-radius:14px 14px 14px 3px;background:#f1f5f4;margin:10px 0;padding:11px 15px;max-width:92%;width:fit-content;overflow-wrap:anywhere}
+.mine{background:var(--green);color:white;border-radius:14px 14px 3px 14px;margin-left:auto}
+input{padding:12px 14px;border:1px solid #bdcfca;border-radius:10px;flex:1;min-width:0;background:#fdfefd;font-size:16px}
+.primary,.primary:hover{background:var(--ink);color:white;padding:12px 19px;white-space:nowrap}
+form+small{display:block;margin-top:10px}
+.block{margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
+.block .row{padding:3px 0;font-size:14px}
+.source{margin-top:14px;background:#f4f9f6;border-left:3px solid var(--green);padding:12px 14px;border-radius:0 9px 9px 0;font-size:14px}
+.source a{color:var(--green);font-weight:650}
+.source small{display:block;margin-top:6px}
+#error{color:#a12b1b}
+.metric{font-size:29px;font-weight:600;margin-right:8px;font-variant-numeric:tabular-nums}
+.edge{border:0;border-radius:0;border-bottom:1px solid var(--line);width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px;text-align:left;overflow-wrap:anywhere}
+.edge span{font:12px monospace;color:var(--soft)}
+#results{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:780px){
+ header{flex-wrap:wrap;padding:14px 0;gap:12px}
+ header small{display:none}
+ nav button{font-size:13px;padding:6px 9px}
+ main{padding:24px 0 40px}
+ .grid{grid-template-columns:1fr;gap:14px;margin-top:18px}
+ article,aside{padding:16px}
+ .primary{padding:12px}
+ #thread{min-height:0;max-height:300px}
+ .speech{font-size:14px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="flex">
+  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#10695c"/><path d="M10 24L17 10L26 22Z" fill="none" stroke="white" stroke-width="1.6"/><g fill="white"><circle cx="10" cy="24" r="3.5"/><circle cx="17" cy="10" r="3.5"/></g><circle cx="26" cy="22" r="4" fill="#ffc67a"/></svg>
+  <strong>GraphMind</strong><small>3.0 实验台</small>
+ </div>
+ <nav aria-label="切换领域">
+  <button id="laborTab" aria-pressed="true">劳动权益</button>
+  <button id="nlpTab" aria-pressed="false">NLP 图谱</button>
+ </nav>
+</header>
+<main>
+ <section id="labor">
+  <h1>没拿到合同，先问哪一句？</h1>
+  <p class="muted">“手上没有合同”可能指从没签过，也可能指签完没拿到。试着补充一句，看看依据怎么变。</p>
+  <div class="grid">
+   <article>
+    <div class="row"><h2>情境对话</h2><button id="reset">重新开始</button></div>
+    <div id="thread" role="log" aria-label="对话记录"></div>
+    <div id="choices" class="tools"></div>
+    <form id="talk"><input id="text" maxlength="300" required placeholder="说说这份合同的情况…" aria-label="补充事实"><button class="primary">发送</button></form>
+    <small>本机规则演示 · 最多 8 轮 · 请勿输入个人信息</small>
+   </article>
+   <aside aria-live="polite">
+    <div class="row"><h2>本轮判断</h2><span id="status" class="tag"></span></div>
+    <div class="block" id="facts"></div>
+    <div class="block"><h3>当前候选情形</h3><div id="topics" class="tools"></div></div>
+    <div class="block"><h3>本轮可核对的条文</h3><div id="sources"></div></div>
+    <p class="muted">仅展示检索到的条文摘要，不判断个案。</p>
+   </aside>
+  </div>
+ </section>
+ <section id="nlp" hidden>
+  <h1>查一条关系的来处</h1>
+  <p class="muted">检索 2.0 的手工知识记录。点击关联节点继续探索，悬停可看原始记录位置。</p>
+  <div class="grid">
+   <article>
+    <form id="search"><input id="term" maxlength="100" required value="BERT" aria-label="知识点名称或别名"><button class="primary">查找</button></form>
+    <div id="examples" class="tools"></div>
+    <div id="results" aria-live="polite"></div>
+   </article>
+   <aside>
+    <div class="row"><h2>构建检查</h2><span class="tag" id="version"></span></div>
+    <div id="stats"></div>
+    <div class="block"><h3>待核对的记录</h3><div id="issues"></div></div>
+   </aside>
+  </div>
+ </section>
+ <p id="error" role="alert"></p>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+function add(parent,tag,text,cls=''){
+ const node=document.createElement(tag)
+ node.className=cls
+ node.textContent=text
+ parent.append(node)
+ return node
+}
+function chip(parent,text,action){
+ const b=add(parent,'button',text)
+ b.onclick=action
+ return b
+}
+async function api(path,data){
+ const r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
+ if(!r.ok) throw Error('请求未完成，请检查输入或本机服务。')
+ return r.json()
+}
+function report(e){el('error').textContent=e.message}
+const labels={signed:'双方是否签过',received:'是否拿到文本'}
+const statuses={clarify:'需要追问',references:'可查条文',conflict:'说法冲突',uncertain:'信息不足',missing_evidence:'缺少依据',out_of_scope:'超出演示范围'}
+let messages=[], busy=false
+async function talk(next){
+ if(busy)return
+ if(next.length>8){report(Error('已到 8 轮，请重新开始。'));return}
+ busy=true
+ el('error').textContent=''
+ el('talk').querySelector('button').disabled=true
+ try{
+  const {history,current:t,pending}=await api('dialogue',{messages:next})
+  messages=next
+  el('text').value=''
+  const thread=el('thread')
+  thread.replaceChildren()
+  messages.forEach((msg,i)=>{
+   add(thread,'div',msg,'speech mine')
+   add(thread,'div',history[i]||t.message,'speech')
+  })
+  thread.scrollTop=thread.scrollHeight
+  el('status').textContent=statuses[t.status]
+  const facts=el('facts')
+  facts.replaceChildren()
+  for(const [key,label] of Object.entries(labels)){
+   const row=add(facts,'div','','row')
+   add(row,'span',label)
+   const value=key in t.facts?t.facts[key]===null?'不清楚':t.facts[key]?'是':'否':'尚未确认'
+   add(row,'b',t.changed.includes(key)?'已更正 · '+value:value,t.changed.includes(key)?'flag':'')
+  }
+  const topics=el('topics'), sources=el('sources')
+  topics.replaceChildren()
+  sources.replaceChildren()
+  for(const h of t.hypotheses)add(topics,'span',h,'tag')
+  if(!t.hypotheses.length)add(topics,'small','本轮暂停判断，保留此前事实。')
+  if(!t.evidence.length)add(sources,'p','本轮暂不引用。','muted')
+  for(const n of t.evidence){
+   const ref=n.sources[0], card=add(sources,'div','','source')
+   const link=add(card,'a',ref.locator+' ↗')
+   link.href=ref.document
+   link.target='_blank'
+   link.rel='noopener noreferrer'
+   add(card,'p',n.description)
+   add(card,'small','资料版本 '+ref.version)
+  }
+  const options=pending==='signed'?['我没签合同','签过','签过，但公司没给我一份','不清楚']:
+   pending==='received'?['我拿到了','公司没给我一份','不知道']:
+   t.facts.signed===false?['不对，签过，但公司没给我一份','签过，我拿到了']:
+   ['我没签合同','签过，但公司没给我一份','签过，我拿到了']
+  const choices=el('choices')
+  choices.replaceChildren()
+  for(const text of options)chip(choices,text,()=>talk([...messages,text]))
+ }catch(e){report(e)}
+ finally{busy=false;el('talk').querySelector('button').disabled=false}
+}
+let searchId=0
+async function search(term){
+ const id=++searchId
+ el('term').value=term
+ el('error').textContent=''
+ const results=el('results')
+ results.replaceChildren()
+ try{
+  const hits=await api('lookup',{term})
+  if(id!==searchId)return
+  if(!hits.length)add(results,'p','没有找到候选。','muted')
+  for(const hit of hits){
+   const box=add(results,'div','','block'), row=add(box,'div','','row')
+   add(row,'h2',hit.name)
+   add(row,'span',{name:'名称命中',alias:'别名命中',ngram:'相似候选'}[hit.method],'tag')
+   add(box,'p',hit.description)
+   if(!hit.neighbors.length)add(box,'small','没有记录出边。')
+   for(const n of hit.neighbors){
+    const btn=chip(box,'',()=>search(n.target))
+    btn.className='edge'
+    btn.title=n.sources.map(s=>s.locator).join(', ')
+    add(btn,'span',n.predicate)
+    add(btn,'b',n.target+' ↗')
+   }
+  }
+ }catch(e){if(id===searchId)report(e)}
+}
+async function loadAudit(){
+ const {nlp}=await api('audit'), s=nlp.stats
+ el('version').textContent=nlp.version.slice(0,10)
+ for(const [value,label] of [[s.nodes,'个节点'],[s.edges,'条关系通过 / 共 '+s.input_relations+' 条'],[s.isolated,'个孤立节点保留'],[s.linked_via_alias,'条关系通过别名找到端点']]){
+  const row=add(el('stats'),'div','','row')
+  add(row,'span',value,'metric')
+  add(row,'span',label,'muted')
+ }
+ for(const i of nlp.issues){
+  const row=add(el('issues'),'div','','source')
+  add(row,'b',i.detail)
+  add(row,'small',i.source.locator+' · '+(i.reason==='missing_endpoint'?'缺少端点':i.reason))
+ }
+}
+for(const name of ['labor','nlp'])el(name+'Tab').onclick=()=>{
+ for(const id of ['labor','nlp']){
+  el(id).hidden=name!==id
+  el(id+'Tab').setAttribute('aria-pressed',String(name===id))
+ }
+ el('error').textContent=''
+ if(name==='nlp'&&!el('results').children.length)search(el('term').value)
+}
+for(const term of ['BERT','Transformer','指令微调','注意力机制'])chip(el('examples'),term,()=>search(term))
+el('talk').onsubmit=e=>{e.preventDefault();if(el('text').value.trim())talk([...messages,el('text').value.trim()])}
+el('search').onsubmit=e=>{e.preventDefault();if(el('term').value.trim())search(el('term').value.trim())}
+el('reset').onclick=()=>talk(['我手上没有劳动合同'])
+el('reset').click()
+loadAudit().catch(report)
+</script>
+</body>
+</html>

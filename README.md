@@ -4,11 +4,66 @@ GraphMind 面向 NLP 知识检索场景，将 Neo4j 结构化图查询、语义�
 
 仓库内的清洗主数据包含 **246 个实体、1678 条关系**；展示截图所对应的扩展图谱快照可见 **372 个节点、2462 条关系**。实际运行规模以 `/api/stats` 返回的当前 Neo4j 数据为准。
 
-> **版本说明：** 本仓库当前为 GraphMind 2.0（NLP 领域知识 Agent）；已确定的劳动权益问答毕设技术路线与 GraphMind 3.0 研发规划见文末。下文的运行方式仍以现有 2.0 实现为准。
+> **版本说明**　此分支保留 GraphMind 2.0 的 NLP 问答服务，并提供独立的 3.0 离线原型。原型只读取仓库内的样例，不连接 Neo4j，不调用模型 API，也不改写旧数据。
+>
+> [试用离线原型](#domain-pilot) · [2.0 快速开始](#快速开始) · [3.0 设计备忘录与研发优先级](#design-notes)
 
-> [GraphMind 3.0 设计备忘录与研发优先级](#design-notes) · 多假设澄清、事实纠错、证据溯源、知识更新及评测回放
+<a id="domain-pilot"></a>
 
-## 核心能力
+## 3.0 离线原型 · 劳动合同情境与 NLP 图谱
+
+在仓库根目录运行，要求 Python 3.10+。命令行演示只需 Python 标准库。
+
+```bash
+python -m graphmind demo
+```
+
+如需交互页面，安装两个 Web 依赖，启动后打开 [本机实验台](http://127.0.0.1:8013)。
+
+```bash
+python -m pip install fastapi uvicorn
+python -m graphmind serve
+```
+
+页面从“我手上没有劳动合同”开始。先点“我没签合同”，再点“不对，签过，但公司没给我一份”。观察右侧“双方是否签过”和本轮引用如何变化。重新开始后点“不清楚”，检查系统有没有把不确定误记为否认。切到 NLP 图谱，输入“指令微调”可验证别名查找。
+
+![改口后，当前引用已由第十条变为第十六条和第八十一条](docs/assets/graphmind-contract-revision.png)
+
+### 本次实现的边界
+
+| 部分 | 已可验证的行为 |
+| --- | --- |
+| 公共构建与索引 | 领域提供实体、关系、来源和允许的类型。按领域、类型和规范名称生成节点 ID。合并重复记录的出处，保留孤立节点。遇到缺失端点、同名歧义或描述冲突时隔离记录。 |
+| NLP 适配器 | 读取 `nlp_knowledge_base.py` 中的 246 个实体和 374 条手工声明关系。372 条进入快照，其中 1 条经唯一别名解析。CBOW 与 Skip-gram 缺少端点，2 条关系待核对。保留 16 个孤立节点。该口径与 2.0 的扩展 CSV 不同，未导入生成器扩充的关系。 |
+| 劳动权益适配器 | 手工整理[《中华人民共和国劳动合同法》2012 年修正文本](https://fgk.chinatax.gov.cn/zcfgk/c100009/c5193025/content.html)第十条、第十六条、第八十一条的摘要，建立 3 个情境、3 个条文节点与 4 条引用关系。保留出版页面、版本和条号。 |
+| 追问与更正 | 限于同一份合同的签订和交付。短句规则区分肯定、否定、不清楚和无法解析。按能区分的候选对数选问题，最多问两次。每轮重新筛选候选和查询证据。冲突、未知或缺少依据时不输出推断性结论。 |
+| 2.0 兼容 | 新旧查询共享原有字符 n-gram 和余弦相似度实现。相似结果只作候选，劳动情境沿明确的图谱关系取证。2.0 的 FastAPI 入口和已有图数据库保持独立。 |
+
+**限制**　仅供演示资料检索，不能用于判定个案。暂不处理多份合同、复杂叙事、赔偿测算或条文时效判断。页面每次提交当前会话的完整文本，最多 8 轮，每轮 300 字，服务器按请求重放，不持久化对话。请使用虚构案例。完整 5W1H 事件抽取、向量库双路召回、大模型生成与审核后知识更新仍在规划中。
+
+### 复现与扩展
+
+```bash
+python -m graphmind chat "我手上没有劳动合同" "我没签合同" "不对，签过，但公司没给我一份"
+python -m graphmind lookup "指令微调"
+python -m graphmind audit --domain nlp
+python -m graphmind audit --domain labor_rights --output output/snapshots
+```
+
+只有指定 `--output` 才导出快照，路径为 `<目录>/<领域>/<内容摘要>.json`。相同内容重复导出会复用原文件。快照包含实体、关系、出处、隔离记录与统计信息。
+
+新领域先在 [graphmind/domains](graphmind/domains) 提供 `Dataset`，在 `LOADERS` 注册后可直接使用 `audit` 和 `lookup`。如需多轮问答，再实现 [Policy](graphmind/dialogue.py)，提供候选条件、问题、短句解析与冲突检查，并接入调用入口。当前 `chat` 与网页对话仅绑定劳动合同示例。
+
+```bash
+# 完整回归还需 2.0 依赖，包括原来的 PyTorch 测试
+python -m pip install -r requirements-dev.txt
+python -m evaluation.replay_nlp
+python -m pytest -q tests
+```
+
+[回放脚本](evaluation/replay_nlp.py)将旧实体 CSV 作为数据库查询的替身，用 30 道原题的题干执行实体识别、意图判断与工具规划，同[重构前保存的轨迹](evaluation/nlp_routing_2_0.json)逐题比较。它只检查行为变化，不衡量答案正确率或幻觉率。发生差异时可用 `python -m evaluation.replay_nlp --dump` 查看新轨迹。
+
+## GraphMind 2.0 核心能力
 
 - **Tool Routing**：将已有图谱能力封装为 `search_entity`、`get_neighbors`、`find_relation_path`、`multi_hop_query`、`semantic_search` 五类工具。
 - **Structured Graph Retrieval**：按问题意图查询节点属性、直接关系和最长 4 跳的可解释关系路径，而不是只做文本相似度检索。
@@ -80,7 +135,8 @@ cp .env.example .env
 在 `.env` 中配置 `NEO4J_URI`、`NEO4J_USER`、`NEO4J_PASSWORD`。如需 LLM 表达层，再填写所选服务的 API Key；不配置 LLM 也可运行完整的规则检索与 Agent 证据链。
 
 ```bash
-# 清洗并导入图谱
+# 注意，2.0 建图步骤会清空所连接的数据库。请只使用专用的空库。
+# 试用 3.0 离线原型无需运行 main.py。
 python main.py
 
 # 启动 FastAPI（默认 http://localhost:8000）
@@ -120,7 +176,7 @@ tests/test_graphmind_runtime.py
 - `find_relation_path`、子图深度和结果数量均设有硬上限，以控制 Cypher 查询范围和返回上下文大小。
 - 密钥、日志、缓存和本地运行产物不应提交；私有配置只通过环境变量或 `.env` 提供。
 
-## GraphMind 3.0：毕设研发路线（规划，尚未实现）
+## GraphMind 3.0 毕设研发路线（规划）
 
 **正式毕设题目：**《基于知识图谱与大模型混合的劳动权益问答系统设计与实现》
 

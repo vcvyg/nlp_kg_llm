@@ -1,0 +1,60 @@
+"""Verify the public API, CLI, and the behavior of the legacy router."""
+
+import asyncio
+import json
+import subprocess
+import sys
+
+import httpx
+
+from evaluation.replay_nlp import BASELINE, ROOT, replay
+from graphmind.web import create_app
+
+
+def test_nlp_2_0_routing_trace_is_unchanged():
+    expected = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert len(expected) == 30
+    assert replay() == expected
+
+
+def test_demo_needs_no_site_packages():
+    proc = subprocess.run(
+        [sys.executable, "-S", "-m", "graphmind", "demo"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        check=True,
+    )
+    assert "Instruction Tuning" in proc.stdout
+    assert "[clarify]" in proc.stdout
+    assert "已更正" in proc.stdout and "第八十一条" in proc.stdout
+
+
+def test_workbench_contract():
+    async def exercise():
+        transport = httpx.ASGITransport(app=create_app())
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            assert "GraphMind" in (await client.get("/")).text
+            audit = (await client.get("/api/audit")).json()
+            assert audit["nlp"]["stats"]["edges"] == 372
+            hit = (await client.post("/api/lookup", json={"term": "指令微调"})).json()[
+                0
+            ]
+            assert hit["name"] == "Instruction Tuning" and hit["method"] == "alias"
+            messages = ["我没有合同", "我没签合同", "不对，签过，但公司没给我一份"]
+            response = await client.post("/api/dialogue", json={"messages": messages})
+            assert response.status_code == 200
+            assert "第十条" not in response.text
+            assert response.json()["current"]["changed"] == ["signed"]
+            assert len(response.json()["current"]["evidence"]) == 2
+            fresh = await client.post("/api/dialogue", json={"messages": messages[:1]})
+            assert fresh.json()["pending"] == "signed"
+            assert fresh.json()["current"]["facts"] == {}
+            for bad in ([], [" "], ["长" * 301], messages * 3):
+                response = await client.post("/api/dialogue", json={"messages": bad})
+                assert response.status_code == 400
+
+    asyncio.run(exercise())
