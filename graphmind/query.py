@@ -14,6 +14,14 @@ class Hit:
     score: float
 
 
+@dataclass(frozen=True)
+class Subgraph:
+    """A projection of snapshot records. Links retain their own source locators."""
+
+    nodes: tuple[Node, ...] = ()
+    links: tuple[Edge, ...] = ()
+
+
 class Index:
     def __init__(self, snapshot: Snapshot):
         self.snapshot = snapshot
@@ -56,9 +64,28 @@ class Index:
             if predicate is None or predicate == edge.predicate
         ]
 
-    def references(self, name: str, predicate: str) -> tuple[Node, ...]:
-        # Never silently promote a similarity suggestion to a grounded answer.
+    def trace(
+        self, name: str, predicate: str, context_predicates: tuple[str, ...] = ()
+    ) -> tuple[tuple[Node, ...], Subgraph]:
+        """Return direct evidence and its exact edges, plus one optional context hop."""
         ids = self.names.get(key(name), set())
         if len(ids) != 1:
-            return ()
-        return tuple(node for _, node in self.neighbors(next(iter(ids)), predicate))
+            return (), Subgraph()
+        root = next(iter(ids))
+        direct = self.neighbors(root, predicate)
+        if not direct:
+            return (), Subgraph()
+
+        evidence = tuple(node for _, node in direct)
+        nodes = {root: self.nodes[root], **{n.id: n for n in evidence}}
+        links = dict.fromkeys(edge for edge, _ in direct)
+        # Context describes provenance. It never expands the answer's evidence set.
+        for node in evidence:
+            for relation in context_predicates:
+                for edge, target in self.neighbors(node.id, relation):
+                    links[edge] = None
+                    nodes[target.id] = target
+        return evidence, Subgraph(tuple(nodes.values()), tuple(links))
+
+    def references(self, name: str, predicate: str) -> tuple[Node, ...]:
+        return self.trace(name, predicate)[0]

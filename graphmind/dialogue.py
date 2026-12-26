@@ -7,7 +7,9 @@ from typing import Protocol
 
 from .events import Contradiction, EventSchema, Extraction, Situation
 from .knowledge import Node
-from .query import Index
+from .query import Index, Subgraph
+
+EMPTY_GRAPH = Subgraph()
 
 
 @dataclass(frozen=True)
@@ -38,6 +40,14 @@ class Policy(Protocol):
 
 
 @dataclass(frozen=True)
+class Answer:
+    """IDs identify the direct evidence actually used in a domain reply."""
+
+    message: str
+    support_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Turn:
     """Only message is conversational text. Other fields support inspection."""
 
@@ -49,6 +59,8 @@ class Turn:
     evidence: tuple[Node, ...] = ()
     situation: Situation | None = None
     intent: str = ""
+    evidence_graph: Subgraph = EMPTY_GRAPH
+    support_ids: tuple[str, ...] = ()
 
 
 class Conversation:
@@ -74,7 +86,16 @@ class Conversation:
         obs = self.policy.parse(text, self.pending, bool(self.facts or self.asked))
         self.pending = None
 
-        def result(status, message, evidence=(), *, changed=(), topics=()):
+        def result(
+            status,
+            message,
+            evidence=(),
+            *,
+            changed=(),
+            topics=(),
+            graph=EMPTY_GRAPH,
+            support=(),
+        ):
             return Turn(
                 status,
                 message,
@@ -84,6 +105,8 @@ class Conversation:
                 evidence,
                 self.situation,
                 obs.intent,
+                graph,
+                support,
             )
 
         if obs.stop:
@@ -125,29 +148,32 @@ class Conversation:
         self.situation, self.facts = candidate, proposed
         topics = tuple(h.topic for h in possible)
 
-        def decision(status, message, evidence=()):
-            return result(status, message, evidence, changed=changed, topics=topics)
+        def decision(status, message):
+            return result(status, message, changed=changed, topics=topics)
 
         unknown = {
             k for h in possible for k in h.conditions if self.facts.get(k) is None
         }
         if not unknown and len(possible) == 1:
-            evidence = self.index.references(topics[0], self.policy.predicate)
-            # A domain can phrase a supported answer or decline insufficient evidence.
-            # The generic fallback uses evidence content, never a search instruction.
-            answer = getattr(self.policy, "answer", None)
-            message = ""
-            if evidence:
-                message = (
-                    answer(topics[0], evidence)
-                    if answer
-                    else "\n".join(node.description or node.name for node in evidence)
-                )
-            if not message:
+            evidence, graph = self.index.trace(
+                topics[0],
+                self.policy.predicate,
+                getattr(self.policy, "context_predicates", ()),
+            )
+            reply = self._answer(topics[0], evidence)
+            if not reply:
                 return decision(
                     "missing_evidence", "我暂时没法确认这种情况该怎么处理。"
                 )
-            return decision("references", message, evidence)
+            return result(
+                "references",
+                reply.message,
+                evidence,
+                changed=changed,
+                topics=topics,
+                graph=graph,
+                support=reply.support_ids,
+            )
 
         # Choose the fact separating the most remaining pairs. Policy order breaks ties.
         def separation(field):
@@ -172,3 +198,20 @@ class Conversation:
             "uncertain",
             "现在还不能确定是哪种情况。等你确认了刚才提到的细节，我们再接着看。",
         )
+
+    def _answer(self, topic: str, evidence: tuple[Node, ...]) -> Answer | None:
+        if not evidence:
+            return None
+        renderer = getattr(self.policy, "answer", None)
+        if renderer:
+            reply = renderer(topic, evidence)
+        else:
+            reply = "\n".join(n.description or n.name for n in evidence)
+        if not reply:
+            return None
+        # Preserve text-only adapters. They can opt into precise attribution.
+        if isinstance(reply, str):
+            return Answer(reply, () if renderer else tuple(n.id for n in evidence))
+        if not reply.message or not set(reply.support_ids) <= {n.id for n in evidence}:
+            return None
+        return reply

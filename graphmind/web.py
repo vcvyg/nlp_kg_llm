@@ -4,13 +4,13 @@ from dataclasses import asdict
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, StrictStr
 
 from .dialogue import Conversation, Turn
 from .domains import LOADERS, POLICIES
 from .knowledge import build
-from .query import Index
+from .query import Index, Subgraph
 
 
 class DialogueInput(BaseModel):
@@ -37,6 +37,11 @@ def create_app() -> FastAPI:
     def home():
         return html
 
+    @app.get("/graph.js")
+    def graph_script():
+        script = Path(__file__).with_name("graph.js").read_text(encoding="utf-8")
+        return Response(script, media_type="text/javascript")
+
     @app.get("/api/audit")
     def audit():
         return {
@@ -47,6 +52,14 @@ def create_app() -> FastAPI:
             }
             for name, idx in indexes.items()
         }
+
+    @app.get("/api/graph/{domain}", response_model=Subgraph)
+    def domain_graph(domain: str):
+        # Public snapshots only. Never add conversation events or candidate edges.
+        if domain not in POLICIES or domain not in indexes:
+            raise HTTPException(404, "该领域未开放对话图谱。")
+        snapshot = indexes[domain].snapshot
+        return Subgraph(snapshot.nodes, snapshot.edges)
 
     @app.post("/api/dialogue", response_model=DialogueOutput)
     def dialogue(payload: DialogueInput):

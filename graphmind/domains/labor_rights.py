@@ -2,13 +2,14 @@
 
 from typing import ClassVar
 
-from graphmind.dialogue import Hypothesis
+from graphmind.dialogue import Answer, Hypothesis
 from graphmind.knowledge import Dataset, Entity, Node, Relation, Source
 
 from .labor_events import SCHEMA, observe
 
 URL = "https://fgk.chinatax.gov.cn/zcfgk/c100009/c5193025/content.html"
 VERSION = "2012-12-28"
+LAW = "劳动合同法"
 ARTICLES = {
     "第十条": "劳动关系建立时应订立书面合同。若用工开始时未同时订立，条文规定了自用工之日起一个月内的订立期限。",
     "第十六条": "双方在合同文本上签字或盖章并协商一致后，单位和劳动者应分别持有一份文本。",
@@ -46,16 +47,19 @@ def dataset() -> Dataset:
     entities = [
         Entity(title, "Article", body, ref(title)) for title, body in ARTICLES.items()
     ]
-    relations = []
+    entities.append(
+        Entity(LAW, "Law", "《中华人民共和国劳动合同法》2012 年修正文本", ref(""))
+    )
+    relations = [Relation(title, "PART_OF", LAW, ref(title)) for title in ARTICLES]
     for topic, articles in TOPICS.items():
         for title in articles:
             entities.append(Entity(topic, "Issue", "", ref(title)))
             relations.append(Relation(topic, "REFERENCES", title, ref(title)))
     return Dataset(
         "labor_rights",
-        "1",
-        frozenset({"Article", "Issue"}),
-        frozenset({"REFERENCES"}),
+        "2",
+        frozenset({"Article", "Issue", "Law"}),
+        frozenset({"REFERENCES", "PART_OF"}),
         tuple(entities),
         tuple(relations),
     )
@@ -66,6 +70,7 @@ class ContractPolicy:
 
     domain = "labor_rights"
     predicate = "REFERENCES"
+    context_predicates = ("PART_OF",)
     questions: ClassVar[dict[str, str]] = {
         "signed": "你和公司都在这份劳动合同上签过字或盖过章吗？",
         "received": "签完以后，你拿到自己那份合同了吗？",
@@ -79,13 +84,12 @@ class ContractPolicy:
     parse = staticmethod(observe)
 
     @staticmethod
-    def answer(topic: str, evidence: tuple[Node, ...]) -> str:
+    def answer(topic: str, evidence: tuple[Node, ...]) -> Answer | None:
         article, reply = ANSWERS[topic]
-        if any(
-            n.name == article and n.description == ARTICLES[article] for n in evidence
-        ):
-            return reply
-        return ""
+        for node in evidence:
+            if node.name == article and node.description == ARTICLES[article]:
+                return Answer(reply, (node.id,))
+        return None
 
     @staticmethod
     def check(facts):

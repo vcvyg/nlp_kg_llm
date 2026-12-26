@@ -123,9 +123,45 @@ def test_curated_data_is_not_silently_expanded():
 
 def test_labor_evidence_has_stable_article_locators():
     snap = build(labor_rights.dataset())
-    assert not snap.issues and len(snap.nodes) == 6 and len(snap.edges) == 4
+    assert not snap.issues and len(snap.nodes) == 7 and len(snap.edges) == 7
+    nodes = {n.id: n for n in snap.nodes}
+    assert {n.name for n in snap.nodes if n.kind == "Law"} == {"劳动合同法"}
+    assert {n.name for n in snap.nodes if n.kind == "Article"} == set(
+        labor_rights.ARTICLES
+    )
+    assert sum(e.predicate == "PART_OF" for e in snap.edges) == 3
     for edge in snap.edges:
-        target = next(n for n in snap.nodes if n.id == edge.right)
-        assert edge.sources == target.sources
-        assert target.sources[0].document == labor_rights.URL
-        assert target.sources[0].locator.endswith(target.name)
+        left, right = nodes[edge.left], nodes[edge.right]
+        if edge.predicate == "REFERENCES":
+            assert (left.kind, right.kind) == ("Issue", "Article")
+            article = right
+        else:
+            assert edge.predicate == "PART_OF"
+            assert (left.kind, right.kind) == ("Article", "Law")
+            article = left
+        assert edge.sources == article.sources
+        assert edge.sources[0].document == labor_rights.URL
+        assert edge.sources[0].locator.endswith(article.name)
+
+
+def test_two_hop_graph_is_projected_from_edges_not_display_labels():
+    data = labor_rights.dataset()
+    snapshot = build(data)
+    index = Index(snapshot)
+    evidence, graph = index.trace("已签未取得文本", "REFERENCES", ("PART_OF",))
+    assert {n.name for n in evidence} == {"第十六条", "第八十一条"}
+    assert len(graph.nodes) == 4 and len(graph.links) == 4
+    assert set(graph.links) <= set(snapshot.edges)
+    assert set(graph.nodes) <= set(snapshot.nodes)
+    assert all(
+        e.predicate == "REFERENCES"
+        for e in index.trace("已签未取得文本", "REFERENCES")[1].links
+    )
+    assert not index.trace("签了没拿到合同", "REFERENCES")[1].nodes
+
+    # Removing the context hop cannot create new evidence or simulated graph links.
+    direct = tuple(r for r in data.relations if r.predicate == "REFERENCES")
+    other = Index(build(replace(data, relations=direct)))
+    results, smaller = other.trace("已签未取得文本", "REFERENCES", ("PART_OF",))
+    assert {n.id for n in results} == {n.id for n in evidence}
+    assert len(smaller.links) == 2 and len(smaller.nodes) == 3
