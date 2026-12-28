@@ -17,3 +17,4 @@ PROMPTS = {"labor_rights": labor_prompts.prompts}
 # The presentation can be changed without altering either server.
 DEMO = labor_demo
 DIALOGUE_REPORTS = {"labor_rights": "dialogue_results.json"}
+INTENT_REPORTS = {"labor_rights": "intent_results.json"}

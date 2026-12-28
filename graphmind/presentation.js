@@ -41,7 +41,8 @@ el('full').onclick=async()=>{
 }
 document.onfullscreenchange=()=>{el('full').textContent=document.fullscreenElement?'退出全屏':'全屏'}
 el('product').textContent=data.title+' · 开题演示'
-el('mode').textContent=data.live?'本机运行':'离线回放'
+const service=data.cloud==='siliconflow'?'硅基流动':data.cloud==='openai'?'OpenAI':'本机模型'
+el('mode').textContent=data.cloud?service+' · 按需调用':data.live?'本机运行':'离线回放'
 el('back').hidden=!data.workbench
 el('source').textContent=data.counts.Law+' 份文件 · '+data.counts.Article.toLocaleString('en-US')+' 条正文 · 快照 '+data.version.slice(0,10)
 el('closeDoc').onclick=()=>el('original').close()
@@ -123,7 +124,46 @@ function render(){
     if(!row)add(thread,'div','可以从合同、加班、年假或工伤申请聊起。请用虚构情境，避免输入个人信息。','bubble')
   }
   inspect(row,previous)
+  modelTools(row)
   thread.scrollTop=thread.scrollHeight
+}
+
+// 展示在右侧。普通发言只走本机，必须本人点击对应按钮才触发一次云端请求。
+function modelTools(row){
+  const box=clear('modelTools')
+  box.hidden=true
+  if(!data.cloud||!custom||!row||busy)return
+  const first=historyRows.length===1
+  const canSuggest=row.current.status==='out_of_scope'
+  if(!first&&!canSuggest)return
+  box.hidden=false
+  add(box,'h3',service+' · '+data.model)
+  add(box,'p','点击后会将本句发往云端，选条时还会发送最多三段公开原文。可能计费，请勿提交个人信息。','note')
+  if(canSuggest)button(box,'发送本句，建议问法',()=>ask(historyRows.map(r=>r.question),true))
+  if(!first)return
+  const describe=()=>{
+    const {titles,position}=row.selection
+    add(box,'p',!titles.length?'没有候选，未调用模型。':position===0?'模型放弃选择。':
+      position?'模型选择第 '+position+' 条候选，仅供比较，不改变回答。':'模型返回无效编号，已忽略。','note')
+    titles.forEach((title,i)=>add(box,position===i+1?'strong':'p',(i+1)+'　'+title))
+  }
+  if(row.selection){describe();return}
+  const pick=button(box,'发送本句与候选，比较选条',async()=>{
+    pick.disabled=true
+    pick.textContent='正在比较…'
+    const ticket=requestId
+    try{
+      const response=await fetch('/api/select',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({domain:data.domain,messages:[row.question]})})
+      if(!response.ok)throw Error()
+      const result=await response.json()
+      if(ticket!==requestId)return
+      row.selection=result
+      modelTools(row)
+    }catch{
+      if(ticket===requestId)pick.textContent='本次未完成，原回答已保留'
+    }
+  })
 }
 
 function explain(text){
@@ -147,16 +187,16 @@ async function ask(messages,proposal=false){
     if(ticket!==requestId)return
     if(proposal){
       if(result.proposal){
-        explain('本机模型建议了一个新问题。确认后会从空白会话开始。')
+        explain(service+'建议了一个新问题。确认后会从空白会话开始。')
         button(el('tip'),'另起一轮问“'+result.proposal+'”',()=>{
           reset(-1)
           ask([result.proposal])
         })
-      }else explain('本机模型未返回有效建议，原对话已保留。')
+      }else explain(service+'未返回有效建议，原对话已保留。')
     }else{
       historyRows.push({...result,question:messages.at(-1)})
       el('draft').value=''
-      if(data.model&&result.current.status==='out_of_scope'){
+      if(data.model&&!data.cloud&&result.current.status==='out_of_scope'){
         explain('可将刚发送的这一句交给本机模型 '+data.model+' 选择问法。')
         button(el('tip'),'试试改写',()=>ask(messages,true))
       }
@@ -184,7 +224,7 @@ function inspect(row,prev){
   if(!t){
     add(panel,'h3','发送后查看本轮事件与依据')
     add(panel,'p','只有确认的条件会参与条文筛选。缺少关键信息时先追问。','note')
-    add(panel,'p',data.model?'可选口语改写 · '+data.model:'当前使用规则抽取和图谱核验，未启用大模型。','note')
+    add(panel,'p',data.cloud?'云模型默认不发送内容。提交问题后，可单独选择建议问法或首轮选条实验。':data.model?'可选口语改写 · '+data.model:'当前使用规则抽取和图谱核验，未启用大模型。','note')
     return
   }
   if(['references','clarify','uncertain'].includes(t.status)){
@@ -373,8 +413,32 @@ function overview(){
 function scores(group){
   const tabs=clear('suites'),box=clear('compare'),summary=clear('summary')
   const r=data.reports.ranking?.[group], d=data.reports.dialogue
+  const intent=data.reports.intent
+  if(r||intent){
+    for(const [key,title] of [['holdout','独立验证集'],['development','开发集']]){
+      if(data.reports.ranking?.[key])button(tabs,title,()=>scores(key),key===group)
+    }
+    if(intent)button(tabs,'口语识别',()=>scores('intent'),group==='intent')
+  }
+  if(group==='intent'&&intent){
+    add(box,'h2','规则能听懂多少口语问法？')
+    const n=intent.n-intent.should_reject
+    add(box,'p',intent.n+' 道模拟首问，涵盖合同、加班、年假、工伤与拒识。','note')
+    for(const [label,hit,total] of [['全部首问',intent.correct,intent.n],['单主题识别',intent.correct_suggestions,n],['正确拒识',intent.correct_rejections,intent.should_reject]]){
+      const bar=add(box,'div','','bar'),row=add(bar,'div','','row')
+      add(row,'b',label);add(row,'b',hit+' / '+total)
+      add(add(bar,'div','','track'),'div','','winner').style.width=(total?hit/total*100:0)+'%'
+    }
+    add(box,'p','待验证：模型能否补回漏识别的 '+(n-intent.correct_suggestions)+' 道单主题问句，同时避免误接多主题和域外问题？','note')
+    add(summary,'h2','双模型对照实验')
+    add(summary,'p','硅基流动 Qwen 与 OpenAI 使用相同问句、选项和候选条文。本页只展示离线规则成绩。','note')
+    add(summary,'h3','实验一　建议问法').style.marginTop='22px'
+    add(summary,'p','选一个最匹配的问法，无法确定时放弃。用户确认后才开始新对话。','note')
+    add(summary,'h3','实验二　选择条文').style.marginTop='22px'
+    add(summary,'p','对比向量和等权融合两组候选。每组最多三条，统计模型选对、选错和放弃的次数。','note')
+    return
+  }
   if(r){
-    for(const [key,title] of [['holdout','独立验证集'],['development','开发集']])button(tabs,title,()=>scores(key),key===group)
     add(box,'h2','目标条文排进前三名了吗？')
     add(box,'p',r.graph.n+' 道构造问句 · 条形长度表示前三命中比例','note')
     for(const [key,label] of [['graph','仅图谱'],['vector','仅稀疏向量'],['hybrid','原融合'],['balanced','等权融合']]){
@@ -398,7 +462,7 @@ function scores(group){
   add(summary,'hr').style.cssText='border:0;border-top:1px solid var(--line);margin:22px 0'
   add(summary,'h3','实验边界')
   add(summary,'p','以上结果来自构造题集，仅反映检索排名和指定断言。尚未衡量真实咨询准确率、幻觉率或大模型增益。','note')
-  add(summary,'p','当前答复由规则和已核对的原文生成。大模型仅可选用于口语问法建议。','note')
+  add(summary,'p','当前答复由规则和已核对的原文生成。模型可按需建议问法或比较候选条文，不能更改已核验的引用。','note')
 }
 reset(0)
 select('Case')

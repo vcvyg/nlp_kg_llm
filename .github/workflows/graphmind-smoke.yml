@@ -1,4 +1,7 @@
 name: GraphMind model smoke
+# 占位，日常推送、PR、填写密钥都不会发起实验。
+# 真测时须在指定分支单独更新 cloud_run.txt，提交标题以前缀 eval(graphmind): smoke 开始。
+# 两把密钥只放 graphmind-eval 环境，绝不放入触发文件。每次最多 16 个请求。
 on:
   push:
     branches: [feature/graphmind-domain-pilot]

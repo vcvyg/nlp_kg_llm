@@ -5,12 +5,9 @@ import re
 from http.client import HTTPConnection
 
 
-def suggest(text: str, options: dict[str, str], provider) -> str | None:
-    """Select from trusted questions only. A failed or ambiguous selection is a no-op."""
-    if provider is None or not options or not text.strip():
-        return None
+def build_messages(text, options):
     choices = dict(options)
-    messages = [
+    return [
         {
             "role": "system",
             "content": (
@@ -22,6 +19,14 @@ def suggest(text: str, options: dict[str, str], provider) -> str | None:
         },
         {"role": "user", "content": text},
     ]
+
+
+def suggest(text: str, options: dict[str, str], provider) -> str | None:
+    """Select from trusted questions only. A failed or ambiguous selection is a no-op."""
+    if provider is None or not options or not text.strip():
+        return None
+    choices = dict(options)
+    messages = build_messages(text, choices)
     try:
         response = provider.chat(messages)
     except Exception:  # noqa: BLE001

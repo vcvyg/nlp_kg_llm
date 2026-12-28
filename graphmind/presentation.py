@@ -7,7 +7,14 @@ from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .domains import COMPARISONS, DIALOGUE_REPORTS, LOADERS, PROMPTS, RETRIEVERS
+from .domains import (
+    COMPARISONS,
+    DIALOGUE_REPORTS,
+    INTENT_REPORTS,
+    LOADERS,
+    PROMPTS,
+    RETRIEVERS,
+)
 from .knowledge import build
 from .query import Index
 from .session import respond
@@ -35,6 +42,7 @@ def results(index, directory):
     for key, name in (
         ("ranking", COMPARISONS.get(index.snapshot.domain)),
         ("dialogue", DIALOGUE_REPORTS.get(index.snapshot.domain)),
+        ("intent", INTENT_REPORTS.get(index.snapshot.domain)),
     ):
         if not name:
             continue
@@ -44,7 +52,11 @@ def results(index, directory):
         report = json.loads(path.read_text(encoding="utf-8"))
         if report["snapshot"] != index.snapshot.version:
             continue
-        if key == "dialogue":
+        if key == "intent":
+            # 只展示当前快照的离线基线，不从实验目录自动载入任何云端输出。
+            if report.get("live") is False:
+                output[key] = report["rules"]["all"]
+        elif key == "dialogue":
             output[key] = report["summary"]
         else:
             output[key] = {
@@ -54,7 +66,9 @@ def results(index, directory):
     return output
 
 
-def render(index, retriever, demo, *, live=False, workbench=False, model=None):
+def render(
+    index, retriever, demo, *, live=False, workbench=False, model=None, cloud=None
+):
     snapshot = index.snapshot
     if demo.DOMAIN != snapshot.domain:
         raise ValueError("演示与图谱领域不匹配")
@@ -76,6 +90,7 @@ def render(index, retriever, demo, *, live=False, workbench=False, model=None):
         "live": live,
         "workbench": workbench,
         "model": model if live else None,
+        "cloud": cloud if live else None,
         "graph": graph,
         "version": snapshot.version,
         "counts": Counter(n.kind for n in snapshot.nodes),
@@ -120,7 +135,7 @@ def make_server(index, retriever, html, port, provider=None, options=None):
                 or self.headers.get("Origin") != "http://" + host
             ):
                 return self.send(403, b"{}")
-            if self.path not in ("/api/dialogue", "/api/rephrase"):
+            if self.path not in ("/api/dialogue", "/api/rephrase", "/api/select"):
                 return self.send(404, b"{}")
             if self.headers.get_content_type() != "application/json":
                 return self.send(415, b"{}")
@@ -137,7 +152,31 @@ def make_server(index, retriever, html, port, provider=None, options=None):
                 messages = data.get("messages")
                 result = respond(index, retriever, messages)
                 turn = result.pop("current")
-                if self.path == "/api/rephrase":
+                if self.path == "/api/select":
+                    # 首轮独立检索实验。只发本句与服务端检索结果，不接受客户端传入的候选。
+                    # 后续简答依赖上文，不能把它当成独立问题交给模型。
+                    from .cloud import CloudError, CloudModel
+                    from .selection import build_messages, parse_selection
+
+                    if not isinstance(provider, CloudModel) or len(messages) != 1:
+                        return self.send(409, b"{}")
+                    hits = retriever.search(messages[0], limit=3, mode="balanced")
+                    candidates = [(hit.node.name, hit.node.description) for hit in hits]
+                    pos = None
+                    if candidates:
+                        try:
+                            reply = provider.complete(
+                                build_messages(messages[0], candidates)
+                            )
+                        except CloudError:
+                            return self.send(502, b"{}")
+                        pos = parse_selection(reply.text, len(candidates))
+                    # 模型只能选择候选编号或放弃，不能覆写对话结论和已验证的引用。
+                    result = {
+                        "titles": [title for title, _ in candidates],
+                        "position": pos,
+                    }
+                elif self.path == "/api/rephrase":
                     if provider is None or not options or turn.status != "out_of_scope":
                         return self.send(409, b"{}")
                     from .rephrase import suggest
@@ -170,7 +209,22 @@ def launch(demo, args):
 
         provider = LocalModel(args.model)
         options = demo.model_options()
-    html = render(index, retriever, demo, live=True, model=args.model)
+    if args.cloud:
+        from .cloud import CloudModel
+
+        try:
+            provider = CloudModel(args.cloud)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
+        options = demo.model_options()
+    html = render(
+        index,
+        retriever,
+        demo,
+        live=True,
+        model=provider.model if provider else None,
+        cloud=args.cloud,
+    )
     with make_server(index, retriever, html, args.port, provider, options) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print("GraphMind 开题演示", url, "  按 Ctrl+C 结束", flush=True)

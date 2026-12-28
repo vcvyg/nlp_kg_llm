@@ -37,6 +37,7 @@ form{flex-wrap:nowrap;gap:7px}form button{padding:11px 14px}.compose{flex:1;posi
 [role=option]:hover,[aria-selected=true]{background:var(--mint)}
 #entry:has(#draftList:not([hidden])) #answers{display:none}
 #answers{margin-bottom:9px}#answers button{font-size:13px}#tip{margin-top:10px;color:var(--amber)}
+#modelTools{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;overflow-wrap:anywhere}#modelTools p{margin:6px 0}#modelTools button{margin-right:6px;margin-bottom:5px}
 #analysis{display:flex;flex-direction:column}
 #facts{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 9px}
 #facts span{font-size:14px;background:#f1f6f4;padding:6px 10px;border-radius:7px}
@@ -108,7 +109,7 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
   </article>
   <aside class="panel" id="analysis">
    <div class="row"><h2>本轮判断</h2><span class="tag" id="status"></span></div>
-   <div id="facts"></div><div id="views" class="tools"></div><div id="inspect"></div><div id="detail"></div>
+   <div id="facts"></div><div id="views" class="tools"></div><div id="inspect"></div><div id="detail"></div><section id="modelTools" hidden aria-live="polite"></section>
   </aside>
  </div>
 </section>

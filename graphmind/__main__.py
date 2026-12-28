@@ -5,6 +5,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+from .cloud import PROVIDERS
 from .dialogue import Conversation
 from .domains import LOADERS, POLICIES, RETRIEVERS
 from .knowledge import build
@@ -64,14 +65,20 @@ def main():
     defense.add_argument("--port", type=int, default=0, help="默认选择空闲端口")
     defense.add_argument("--export", type=Path, help="生成可直接打开的 HTML 离线回放")
     defense.add_argument("--no-browser", action="store_true")
-    defense.add_argument("--model", help="可选的本机 Ollama 模型名，仅按需提供改写建议")
+    models = defense.add_mutually_exclusive_group()
+    models.add_argument("--model", help="可选的本机 Ollama 模型名，仅按需提供改写建议")
+    models.add_argument(
+        "--cloud",
+        choices=PROVIDERS,
+        help="仅在自由提问中点击确认后调用所选云模型，可能计费",
+    )
     args = parser.parse_args()
     if args.command == "defense":
         from .domains import DEMO
         from .presentation import launch
 
-        if args.export and args.model:
-            parser.error("离线回放不调用模型，请移除 --model")
+        if args.export and (args.model or args.cloud):
+            parser.error("离线回放不调用模型，请移除 --model 或 --cloud")
         launch(DEMO, args)
         return
     if args.command == "serve":
