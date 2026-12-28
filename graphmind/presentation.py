@@ -10,12 +10,14 @@ from pathlib import Path
 from .domains import (
     COMPARISONS,
     DIALOGUE_REPORTS,
+    ENRICHERS,
     INTENT_REPORTS,
     LOADERS,
     PROMPTS,
     RETRIEVERS,
     TAXONOMIES,
 )
+from .enrichment import compact, enrich
 from .knowledge import build
 from .query import Index
 from .session import respond
@@ -74,10 +76,21 @@ def render(
     if demo.DOMAIN != snapshot.domain:
         raise ValueError("演示与图谱领域不匹配")
     graph = index.topology()
-    # Edges refer to positions. Avoid embedding full texts or source tables for
-    # unrelated nodes. Each case retains the original attributed evidence.
+    # Keep unreviewed evidence separate from dialogue and the base topology.
+    adapter = ENRICHERS.get(snapshot.domain)
+    mined = (
+        compact(tuple(enrich(snapshot, adapter, TAXONOMIES[snapshot.domain])))
+        if adapter
+        else {"paths": [], "fragments": {}}
+    )
     for node in graph["nodes"]:
         original = index.nodes[node.pop("id")]
+        if parts := mined["fragments"].get(original.id):
+            node["evidence"] = {
+                "body": original.description,
+                "locator": original.sources[0].locator,
+                "parts": parts,
+            }
         if original.aliases:
             node["aliases"] = original.aliases
     cases = [
@@ -94,6 +107,7 @@ def render(
         "model": model if live else None,
         "cloud": cloud if live else None,
         "graph": graph,
+        "paths": mined["paths"],
         "version": snapshot.version,
         "counts": Counter(n.kind for n in snapshot.nodes),
         "prompts": PROMPTS[demo.DOMAIN](index) if live else {},

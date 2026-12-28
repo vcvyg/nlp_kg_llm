@@ -524,6 +524,69 @@ function path(t,prev,panel,detail){
   read(supports[0])
 }
 
+function evidencePanel(box,n,focus){
+  const {parts,locator,body}=n.evidence
+  const chars=Array.from(body), paths=data.paths
+  const area=add(box,'section','','mined')
+  const head=add(area,'div','','row')
+  add(head,'h3','5W1H · 原文抽取')
+  add(head,'span','规则候选 · 待核对','tag gold')
+  const nav=add(area,'div','','tools')
+  const detail=add(area,'div')
+  function show(pos){
+    nav.replaceChildren()
+    detail.replaceChildren()
+    if(parts.length>1)parts.forEach((part,i)=>button(nav,'句段 '+(i+1),()=>show(i),i===pos))
+    const [start,end,suffix,parent,hits,links]=parts[pos]
+    add(detail,'small',locator+suffix+' · 字符 '+start+'–'+end)
+    if(parent!==null){
+      const lead=parts.find(p=>p[0]===parent)
+      if(lead)add(detail,'p',chars.slice(lead[0],lead[1]).join(''),'muted')
+    }
+    const quote=add(detail,'p','','literal')
+    const text=chars.slice(start,end)
+    const value=i=>text.slice(hits[i][1],hits[i][2]).join('')
+    function highlight(i){
+      quote.replaceChildren()
+      if(i===null){quote.textContent=text.join('');return}
+      const [,a,b]=hits[i]
+      quote.append(text.slice(0,a).join(''))
+      add(quote,'mark',value(i))
+      quote.append(text.slice(b).join(''))
+    }
+    highlight(null)
+    for(const [a,p,b] of links){
+      const line=add(detail,'div','','pair')
+      const endPoint=i=>button(line,value(i),()=>highlight(i))
+      endPoint(a)
+      add(line,'small',p+' →')
+      endPoint(b)
+    }
+    const types=add(detail,'div','','tools')
+    const bucket=add(detail,'div')
+    function selectType(dim){
+      types.replaceChildren()
+      bucket.replaceChildren()
+      for(const d of Object.keys(data.taxonomy)){
+        const count=hits.filter(([id])=>paths[id][0]===d).length
+        if(count)button(types,d+' '+count,()=>selectType(d),d===dim)
+      }
+      hits.forEach(([id],i)=>{
+        const [root,group,kind]=paths[id]
+        if(root!==dim)return
+        const row=button(bucket,'',()=>highlight(i),undefined,'pick')
+        add(row,'small',group+' / '+kind)
+        add(row,'strong',value(i))
+      })
+      highlight(null)
+    }
+    selectType(Object.keys(data.taxonomy).find(d=>hits.some(([id])=>paths[id][0]===d)))
+    add(detail,'small','点词语可定位原文。请结合前提、否定词和例外阅读，候选不参与答复。')
+  }
+  const at=parts.findIndex(([a,b])=>focus&&chars.slice(a,b).join('').includes(focus))
+  show(at<0?0:at)
+}
+
 function overview(){
   const graph=data.graph
   const labels={REFERENCES:'引用',PART_OF:'属于',IN_CHAPTER:'所在章',MENTIONS:'提及',CITES:'援引',REPEALS_PARA_1:'废止第一款'}
@@ -538,6 +601,7 @@ function overview(){
     }
     add(box,'h2',n.name)
     add(box,'small',kinds[n.kind]+' · '+targets.length+' 条直接关系')
+    if(n.evidence)evidencePanel(box,n,el('term').value.trim())
     const list=add(box,'div')
     list.id='neighbors'
     for(const [id,link] of targets.slice(offset,offset+6)){
@@ -554,15 +618,33 @@ function overview(){
   const canvas=el('diagram').querySelector('canvas')
   canvas.style.width='min(100%,69vh)'
   canvas.style.margin='auto'
-  el('term').oninput=()=>{
+  const example=part=>new Set(part[5].map(link=>link[1])).size>=3
+  const sample=graph.nodes.findIndex(n=>n.evidence&&example(n.evidence.parts[0])&&n.evidence.parts[0][5].length===3)
+  if(sample>=0)button(el('mapControls'),'查看 5W1H 示例 · '+graph.nodes[sample].name,()=>{
+    const n=graph.nodes[sample]
+    el('term').value=n.name
+    explore(sample)
+  })
+  function search(offset=0){
     const term=el('term').value.trim()
     const box=clear('mapResults')
     clear('nodeInfo')
-    const matches=graph.nodes.map((n,i)=>({...n,i})).filter(n=>n.name.includes(term)||n.aliases?.some(s=>s.includes(term)))
-    matches.sort((a,b)=>a.name.length-b.name.length)
+    const matches=[]
+    graph.nodes.forEach((n,i)=>{
+      const title=n.name.includes(term)||n.aliases?.some(s=>s.includes(term))
+      if(title||n.evidence?.body.includes(term))matches.push({n,i,title})
+    })
+    matches.sort((a,b)=>Number(b.title)-Number(a.title)||a.n.name.length-b.n.name.length)
     if(!matches.length)add(box,'p','没有匹配的节点，可试试更短的名称。','note')
-    for(const n of matches.slice(0,7))button(box,n.name+' · '+kinds[n.kind],()=>explore(n.i))
+    for(const {n,i} of matches.slice(offset,offset+7))button(box,n.name+' · '+kinds[n.kind],()=>explore(i))
+    if(matches.length>7){
+      const nav=add(box,'div','','tools')
+      if(offset)button(nav,'上一页',()=>search(offset-7))
+      if(offset+7<matches.length)button(nav,'下一页',()=>search(offset+7))
+      add(nav,'small',(1+offset/7)+' / '+Math.ceil(matches.length/7))
+    }
   }
+  el('term').oninput=()=>search()
   const initial=graph.nodes.findIndex(n=>n.kind==='Issue'&&n.name===data.cases[0].name)
   if(initial>=0)explore(initial)
 }

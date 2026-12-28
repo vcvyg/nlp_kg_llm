@@ -6,6 +6,7 @@ from graphmind.taxonomy import Taxonomy
 
 from .labor_locations import locate
 from .labor_provisions import CATEGORIES, extract
+from .labor_semantics import CATEGORIES as MINED_PATHS
 
 # A participant's position belongs to an occurrence, not to a permanent person type.
 ROLES = {
@@ -110,6 +111,7 @@ class LaborTaxonomy(Taxonomy):
         super().__init__(
             [
                 *CATEGORIES,
+                *MINED_PATHS,
                 *SLOTS.values(),
                 *POSITIONS.values(),
                 *EXTRA,

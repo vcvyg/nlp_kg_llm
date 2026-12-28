@@ -94,6 +94,16 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
 .taxrow>small{text-align:right}.taxrow button:hover{text-decoration:underline}
 .taxindex{font-size:13px;color:var(--dim)}.taxindex p{margin-top:7px}
 @media(max-width:570px){.taxnav{grid-template-columns:repeat(3,minmax(0,1fr))}#views{gap:10px}#views button{font-size:13px}.taxrow{font-size:13px}}
+
+#mapControls button{margin-top:8px;color:var(--teal);font-size:14px}
+.mined{margin:13px 0;border-block:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.mined .tools{margin:10px 0}.mined button{font-size:14px;padding:5px 8px}
+.mined .literal{margin:7px 0;padding:10px 13px;background:#f3f7f5;border-left:3px solid var(--teal);font-size:15px}
+.mined mark{background:#ffe19e;color:var(--ink)}
+.mined .pair{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.pair button{color:var(--teal);font-weight:600;background:#edf8f4;border-color:#cae5dd}
+.mined .pick{display:flex;text-align:left;align-items:baseline;gap:12px;width:100%;border:none}
+.mined .pick small{flex:0 0 45%}.mined strong{font-weight:600}
 </style>
 </head>
 <body>
@@ -126,7 +136,7 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
  <div class="row title"><h1>劳动权益知识图谱</h1><div id="mapStats"></div></div>
  <div class="grid" id="mapPanel">
   <article class="panel"><div id="diagram"></div><small id="graphHint"></small></article>
-  <article class="panel"><h2>节点与关系</h2><div id="mapControls"><input id="term" type="search" placeholder="搜加班、工伤、年假或法规名" aria-label="搜索图谱节点" maxlength="80"></div><div id="mapResults"></div><div id="nodeInfo"></div></article>
+  <article class="panel"><h2>节点与关系</h2><div id="mapControls"><input id="term" type="search" placeholder="搜法规名、条号或原文词语" aria-label="搜索图谱节点" maxlength="80"></div><div id="mapResults"></div><div id="nodeInfo"></div></article>
  </div>
 </section>
 <section id="statsPage" hidden>

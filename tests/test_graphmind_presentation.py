@@ -47,6 +47,9 @@ def test_portable_export_and_live_engine_match(engine, tmp_path):
     assert report["version"] == engine[0].snapshot.version
     assert len(report["graph"]["nodes"]) == len(engine[0].snapshot.nodes)
     assert len(report["graph"]["links"]) == len(engine[0].snapshot.edges)
+    evidence = [n["evidence"] for n in report["graph"]["nodes"] if "evidence" in n]
+    assert len(evidence) == 1458
+    assert any(len(part[5]) >= 3 for n in evidence for part in n["parts"])
     assert len(report["cases"]) == 5
     assert report["reports"]["dialogue"]["turns"] == 53
     assert report["reports"]["ranking"]["holdout"]["graph"]["n"] == 40

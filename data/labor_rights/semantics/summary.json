@@ -1,0 +1,60 @@
+{
+  "domain": "labor_rights",
+  "snapshot": "9e52a7f5ce5f5e28a2bf4fead408b40c949350326e14beefcb36aeb14e448710",
+  "extraction": "45f717c7771f2fb22d0abd04546be9dba61a197e5992beb80ed0700728bb7fee",
+  "stats": {
+    "Annex": {
+      "documents": 1,
+      "sources": 1,
+      "hit": 1,
+      "new_hit": 1,
+      "dimensions": {
+        "Who": 1,
+        "What": 1,
+        "When": 1,
+        "Where": 1,
+        "Why": 0,
+        "How": 1
+      },
+      "max_dimensions": {
+        "2": 1
+      },
+      "with_links": 0,
+      "types": 10,
+      "entities": 25,
+      "fragments": 24,
+      "empty_fragments": 0,
+      "candidates": 61,
+      "links": 0
+    },
+    "Article": {
+      "documents": 29,
+      "sources": 1457,
+      "hit": 1457,
+      "new_hit": 1449,
+      "dimensions": {
+        "Who": 1377,
+        "What": 1450,
+        "When": 312,
+        "Where": 198,
+        "Why": 844,
+        "How": 312
+      },
+      "max_dimensions": {
+        "1": 27,
+        "2": 475,
+        "3": 614,
+        "4": 277,
+        "5": 61,
+        "6": 3
+      },
+      "with_links": 619,
+      "types": 160,
+      "entities": 5175,
+      "fragments": 3950,
+      "empty_fragments": 0,
+      "candidates": 27575,
+      "links": 1214
+    }
+  }
+}

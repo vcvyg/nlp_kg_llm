@@ -23,7 +23,7 @@ def index():
 def test_register_before_binding():
     tree = CATALOG.tree()
     assert tuple(tree) == DIMENSIONS
-    assert set(tree["Who"]) == {"事件主体", "事件受体", "涉及方"}
+    assert set(tree["Who"]) == {"事件主体", "事件受体", "涉及方", "主体提及"}
     assert {"事件", "行为", "具体条款"} <= tree["What"].keys()
     assert {"空间位置", "法条位置", "文本位置", "办理地域"} <= tree["Where"].keys()
     sample = Taxonomy([("Who", "参与者", "设备")])

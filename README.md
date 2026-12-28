@@ -134,6 +134,12 @@ python -S -m evaluation.ranking_comparison --output output/ranking.json
 
 ### 从原话到事件
 
+**全量法条抽取。** 在「领域全图」点 5W1H 示例，或搜原文词语后选择条文。29 份文件的 1,457 条正文均命中候选，619 条中抽到 1,214 处实体间直接关系。另有 1 份附录单独统计。原 8 条的已核对片段继续用于问答，自动候选独立展示。[查看分类口径与导出步骤](docs/event-relations.md#全量法条抽取与复核) · [逐文件统计](data/labor_rights/semantics/documents.csv)
+
+```bash
+python3 -S -m graphmind extract --domain labor_rights --output /tmp/graphmind-review
+```
+
 **5W1H 先分类，再展开。** [完整分类树](data/labor_rights/taxonomy.json)按维度、子类、具体类型组织。演示页点击「5W1H 分类」后，选择 Who 查看主体、受体和涉及方，选择 Where 区分事发地与引用在法规中的位置。每条记录可追溯到对应事件、规则或条文。详见[可复现示例与范围](docs/event-relations.md)。
 
 在开题演示右侧打开「关系图」，可以从参与者的角色查到同一次事件，再从已确认条件追到答复规则和法条原句。点蓝色条文可核对原文。[事件关系与复现实例](docs/event-relations.md)说明如何查询会话图、验证更正和导出 19 条公共答复规则。规则视图与原始语料快照分开计数。

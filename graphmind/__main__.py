@@ -7,7 +7,9 @@ from pathlib import Path
 
 from .cloud import PROVIDERS
 from .dialogue import Conversation
-from .domains import LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES, TAXONOMIES
+from .domains import ENRICHERS, LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES, TAXONOMIES
+from .enrichment import enrich, summary
+from .enrichment import export as export_candidates
 from .knowledge import build
 from .query import Index
 from .relations import Relations
@@ -53,6 +55,11 @@ def main():
     retrieve.add_argument(
         "--mode", choices=("graph", "vector", "hybrid", "balanced"), default="hybrid"
     )
+    extract = commands.add_parser(
+        "extract", help="提取待复核的分类关系，按来源统计覆盖"
+    )
+    extract.add_argument("--domain", choices=ENRICHERS, default="labor_rights")
+    extract.add_argument("--output", type=Path)
     taxonomy = commands.add_parser(
         "taxonomy", help="先列分类树，指定维度后展开对应实例"
     )
@@ -119,6 +126,15 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
+    if args.command == "extract":
+        rows = tuple(enrich(snapshot, ENRICHERS[args.domain], TAXONOMIES[args.domain]))
+        report = (
+            export_candidates(snapshot, rows, args.output)
+            if args.output
+            else summary(rows)
+        )
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
     if args.command == "taxonomy" and not args.dimension:
         if args.kind or args.category:
             parser.error("请先选择维度 --dimension")
@@ -139,8 +155,17 @@ def main():
                 or (args.kind and args.kind not in groups.get(args.category, ()))
             ):
                 parser.error("请按分类树选择有效的子类、关系类型与正数条数")
+            mined = (
+                (
+                    b
+                    for r in enrich(snapshot, ENRICHERS[args.domain], adapter)
+                    for b in r.bindings()
+                )
+                if args.domain in ENRICHERS
+                else ()
+            )
             rows = expand(
-                (*rules.bindings, *adapter.corpus(index)),
+                (*rules.bindings, *adapter.corpus(index), *mined),
                 args.dimension,
                 args.category,
                 args.kind,

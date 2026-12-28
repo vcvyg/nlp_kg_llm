@@ -195,15 +195,24 @@ def _segments(key, body):
         )
 
 
-def extract(node: Node, quote: str = "") -> list[tuple[str, str, str, str]]:
-    """Use a single reviewed segment. Whole-text auxiliaries are opt-in."""
+def reviewed_key(node: Node) -> str:
+    """A matching source contains reviewed passages, never necessarily all of them."""
     props = dict(node.properties)
     key = f"{props.get('document_id')}:{props.get('number')}"
     if node.kind != "Article" or key not in _PINS:
-        return []
+        return ""
     body = node.description
     if digest([node.name, body, [asdict(s) for s in node.sources]]) != _PINS[key]:
+        return ""
+    return key
+
+
+def extract(node: Node, quote: str = "") -> list[tuple[str, str, str, str]]:
+    """Use a single reviewed segment. Whole-text auxiliaries are opt-in."""
+    key = reviewed_key(node)
+    if not key:
         return []
+    body = node.description
     if quote:
         if not quote.strip() or body.count(quote) != 1:
             return []

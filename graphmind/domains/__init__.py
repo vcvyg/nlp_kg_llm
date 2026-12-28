@@ -6,6 +6,7 @@ from . import (
     labor_prompts,
     labor_rights,
     labor_search,
+    labor_semantics,
     labor_taxonomy,
     nlp,
 )
@@ -28,3 +29,4 @@ DIALOGUE_REPORTS = {"labor_rights": "dialogue_results.json"}
 INTENT_REPORTS = {"labor_rights": "intent_results.json"}
 RULE_POLICIES = {"labor_rights": labor_dialogue.RULE_POLICIES}
 TAXONOMIES = {"labor_rights": labor_taxonomy.TAXONOMY}
+ENRICHERS = {"labor_rights": labor_semantics}
