@@ -65,7 +65,9 @@ def test_roles_conditions_and_verified_quote_across_turns(index):
 
 
 def test_reports_remain_attributed(index):
-    turn = conversation(index).step(labor_demo.SCENARIOS[-1][2][0][1])
+    turn = conversation(index).step(
+        "老板昨天在长沙通过微信通知我，因为项目结束，下个月不用来了。这算辞退吗？"
+    )
     graph = turn.relations
     event = next(n for n in graph.nodes if n.kind == "Event")
     assert event.mode == "reported" and event.name == "到岗通知"

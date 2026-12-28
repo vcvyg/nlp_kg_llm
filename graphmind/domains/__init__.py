@@ -1,6 +1,14 @@
 """Explicit registry. No filesystem discovery or domain-specific imports in the engine."""
 
-from . import labor_demo, labor_dialogue, labor_prompts, labor_rights, labor_search, nlp
+from . import (
+    labor_demo,
+    labor_dialogue,
+    labor_prompts,
+    labor_rights,
+    labor_search,
+    labor_taxonomy,
+    nlp,
+)
 
 LOADERS = {"nlp": nlp.dataset, "labor_rights": labor_rights.dataset}
 
@@ -19,3 +27,4 @@ DEMO = labor_demo
 DIALOGUE_REPORTS = {"labor_rights": "dialogue_results.json"}
 INTENT_REPORTS = {"labor_rights": "intent_results.json"}
 RULE_POLICIES = {"labor_rights": labor_dialogue.RULE_POLICIES}
+TAXONOMIES = {"labor_rights": labor_taxonomy.TAXONOMY}

@@ -15,6 +15,8 @@ from graphmind.events import (
 )
 from graphmind.knowledge import Node, Source, digest
 
+from .labor_taxonomy import TAXONOMY
+
 _TOPIC = "申请工伤认定"
 _INTENT = "工伤认定申请时限"
 _WHO, _KIND = "applicant", "injury_type"
@@ -171,6 +173,7 @@ def _facts(source: Span, pending: str | None):
 
 
 class InjuryPolicy:
+    taxonomy = TAXONOMY
     domain = "labor_rights"
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)

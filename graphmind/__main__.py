@@ -7,10 +7,11 @@ from pathlib import Path
 
 from .cloud import PROVIDERS
 from .dialogue import Conversation
-from .domains import LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES
+from .domains import LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES, TAXONOMIES
 from .knowledge import build
 from .query import Index
 from .relations import Relations
+from .taxonomy import DIMENSIONS, expand
 
 
 def session_for(index):
@@ -52,6 +53,14 @@ def main():
     retrieve.add_argument(
         "--mode", choices=("graph", "vector", "hybrid", "balanced"), default="hybrid"
     )
+    taxonomy = commands.add_parser(
+        "taxonomy", help="先列分类树，指定维度后展开对应实例"
+    )
+    taxonomy.add_argument("--domain", choices=TAXONOMIES, default="labor_rights")
+    taxonomy.add_argument("--dimension", choices=DIMENSIONS)
+    taxonomy.add_argument("--category")
+    taxonomy.add_argument("--kind")
+    taxonomy.add_argument("--limit", type=int, default=10)
     rules = commands.add_parser(
         "rules", help="导出经证据核对的公共条件、答复与引用关系"
     )
@@ -110,13 +119,44 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
-    if args.command == "rules":
+    if args.command == "taxonomy" and not args.dimension:
+        if args.kind or args.category:
+            parser.error("请先选择维度 --dimension")
+        print(json.dumps(TAXONOMIES[args.domain].tree(), ensure_ascii=False, indent=2))
+        return
+    if args.command in ("rules", "taxonomy"):
         index = Index(snapshot)
         rules = Relations.combine(
             Conversation(index, factory()).reviewed_rules()
             for factory in RULE_POLICIES[args.domain]
         )
-        result = {"domain": args.domain, "snapshot": snapshot.version, **asdict(rules)}
+        if args.command == "taxonomy":
+            adapter = TAXONOMIES[args.domain]
+            groups = adapter.tree()[args.dimension]
+            if (
+                args.limit < 1
+                or (args.category and args.category not in groups)
+                or (args.kind and args.kind not in groups.get(args.category, ()))
+            ):
+                parser.error("请按分类树选择有效的子类、关系类型与正数条数")
+            rows = expand(
+                (*rules.bindings, *adapter.corpus(index)),
+                args.dimension,
+                args.category,
+                args.kind,
+            )
+            result = {
+                "domain": args.domain,
+                "snapshot": snapshot.version,
+                "count": len(rows),
+                "examples": [asdict(x) for x in rows[: args.limit]],
+            }
+        else:
+            result = {
+                "domain": args.domain,
+                "snapshot": snapshot.version,
+                **asdict(rules),
+            }
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.command == "retrieve":
         engine = RETRIEVERS[args.domain](Index(snapshot))

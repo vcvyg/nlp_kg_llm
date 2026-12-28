@@ -85,6 +85,15 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
  .plot{padding:13px 7px}.col{width:30%}.cell{font-size:13px}.cell small{font-size:11px}.panel{padding:14px}
  #diagram canvas{max-height:none}.right{margin-left:0}#full{display:none}#advance{font-size:14px}#title{font-size:22px}#cases{gap:4px}
 }
+
+.taxnav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.taxnav button{padding:6px 2px;line-height:1.45}.taxnav small,.taxrow small{display:block;font-size:12px}
+.taxgroup,.taxindex{margin-top:12px}.taxgroup summary,.taxindex summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:650}
+.taxrow{display:grid;grid-template-columns:25% minmax(0,1fr) minmax(80px,32%);gap:8px;align-items:center;border-bottom:1px solid #ecf1ef;padding:7px 0;font-size:14px;overflow-wrap:anywhere}
+.taxrow button{background:transparent;border:0;padding:2px 0;text-align:right;color:var(--blue);font-size:12px;overflow-wrap:anywhere}
+.taxrow>small{text-align:right}.taxrow button:hover{text-decoration:underline}
+.taxindex{font-size:13px;color:var(--dim)}.taxindex p{margin-top:7px}
+@media(max-width:570px){.taxnav{grid-template-columns:repeat(3,minmax(0,1fr))}#views{gap:10px}#views button{font-size:13px}.taxrow{font-size:13px}}
 </style>
 </head>
 <body>

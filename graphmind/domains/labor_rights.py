@@ -7,6 +7,7 @@ from graphmind.knowledge import Node, Source
 
 from .labor_corpus import dataset
 from .labor_events import SCHEMA, observe
+from .labor_taxonomy import TAXONOMY
 
 __all__ = ["ContractPolicy", "dataset"]
 
@@ -36,6 +37,7 @@ ANSWERS = {
 class ContractPolicy:
     """Record employment events. Only signing and delivery select contract references."""
 
+    taxonomy = TAXONOMY
     domain = "labor_rights"
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)

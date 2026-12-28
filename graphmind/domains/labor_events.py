@@ -23,7 +23,7 @@ SCHEMA = EventSchema(
         "签订合同": EventType(frozenset({"签约方"}), "signed"),
         "取得合同文本": EventType(frozenset({"交付方", "接收方"}), "received"),
         "持有合同": EventType(frozenset({"持有人"})),
-        "到岗通知": EventType(frozenset({"通知方", "接收方"})),
+        "到岗通知": EventType(frozenset({"通知方", "接收方", "转达方", "抄送对象"})),
         "工作": EventType(frozenset({"员工"})),
         "入职": EventType(frozenset({"员工"})),
         "加班": EventType(frozenset({"员工"})),
@@ -43,16 +43,21 @@ _TIME = (
 _DURATION = r"[零一二三四五六七八九十百两半\d]+个?(?:小时|月|天|周|年)"
 _SENDER = r"用人单位|公司|单位|老板|主管|人事|HR"
 _ACTOR = rf"我和公司|公司和我|我们双方|双方|我们|我|{_SENDER}"
+# A named intermediary is a participant. A channel such as 微信 stays in How.
+_THIRD = r"人事部|人事|HR|主管|经理|工会|同事|部门负责人"
+_RELAY = rf"(?:通过|经由|委托)({_THIRD})"
+_CC = r"(?:并|同时)?抄送(?:了)?(?:给)?"
 _HOW = r"(?:通过|用|以|发)?(?:微信|短信|电话|邮件|钉钉|口头|当面|线上|线下|电子签名|书面形式)(?:的方式)?"
 # Only consume a place before a recognized boundary. Never strip arbitrary prefixes.
 _PLACE = r"(?:[\u4e00-\u9fff]{2,7}(?:市|区|县|省|办公室|门店|工厂)|办公室|[\u4e00-\u9fff]{2,3}?)(?<![没未不想要被])"
-_WHERE = rf"在(?P<place>{_PLACE})(?={_HOW}|{_ACTOR}|{_TIME}|工作|入职|离职|加班|签|没|未|还|从来|一直|已经|不确定|不知道|和公司|通知|告诉|让|说|跟我|对我|因|以)"
+_WHERE = rf"在(?P<place>{_PLACE})(?={_HOW}|{_RELAY}|{_ACTOR}|{_TIME}|工作|入职|离职|加班|签|没|未|还|从来|一直|已经|不确定|不知道|和公司|通知|告诉|让|说|跟我|对我|因|以)"
 _REASON = r"(?:因为|由于|因)(?P<reason>[^，,。；;]{1,24}?)(?=，|,|所以|我和公司|老板|主管|人事|通知|让我|告诉我|通过|入职|离职|加班|签了|我在|下个?月|明天)"
 _NOTICE = re.compile(
     rf"(?:让(?P<ask>我)|(?:通知|告诉)(?P<to>我)|(?:跟|对)(?P<tell>我)说|说(?:让(?P<target>我))?)"
     rf"[，,：:]*[「“\"]?(?P<content>(?:(?:因为|由于|因)(?P<reason>[^，,。；;]{{1,24}})[，,])?"
     rf"(?:从)?(?P<effective>{_TIME})?(?:开始|起)?"
     r"(?:暂时)?(?:不用|不必|不需要|别|不要)(?:再)?(?:来|到岗|来上班|上班|过来)了?)[」”\"]?"
+    rf"(?:[，,]?\s*{_CC}(?P<cc>{_THIRD}))?"
 )
 # A trailing request is a goal, never evidence that an event took place.
 _REQUEST = re.compile(
@@ -116,6 +121,8 @@ def _clauses(text):
     for sep in _SPLIT.finditer(text):
         part = text[start : sep.start()].strip()
         comma = sep[0] in {"，", ","}
+        if comma and re.match(_CC, text[sep.end() :].lstrip()):
+            continue
         if comma and re.search(
             r"(?:通知我|告诉我|说)(?:[，,：:]?[「“\"]?(?:因为|由于|因)[^，,。；;]{1,24})?$",
             part,
@@ -185,6 +192,7 @@ def _parse_clause(source: Span) -> Frame | None:
         "occurred": _TIME,
         "where": _WHERE,
         "how": _HOW,
+        "relay": _RELAY,
         "why": _REASON,
         "grounds": r"以(.{1,24}?)为由",
     }
@@ -208,6 +216,7 @@ def _parse_clause(source: Span) -> Frame | None:
         actor = "我和公司"
         body = body.removeprefix("和公司").lstrip()
     when = When(occurred=fields.pop("occurred", None))
+    relay = fields.pop("relay", None)
     if match := _NOTICE.fullmatch(body):
         if not re.fullmatch(_SENDER, actor):
             return None
@@ -219,12 +228,18 @@ def _parse_clause(source: Span) -> Frame | None:
         return Frame(
             "到岗通知",
             source,
-            _person("通知方", actor) + _person("接收方", recipient),
+            _person("通知方", actor)
+            + _person("接收方", recipient)
+            + _person("转达方", relay)
+            + _person("抄送对象", match["cc"]),
             when=replace(when, effective=match["effective"]),
             mode="reported",
             content=match["content"],
             **fields,
         )
+    if relay:
+        # A relay prefix alone cannot establish a different employment event.
+        return None
     if match := re.fullmatch(rf"(入职|离职|加班|工作)(?:了?({_DURATION}))?了?", body):
         if actor not in {"", "我", "我们"}:
             return None

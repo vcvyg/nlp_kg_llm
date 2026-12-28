@@ -15,6 +15,8 @@ from graphmind.events import (
 )
 from graphmind.knowledge import Source, digest
 
+from .labor_taxonomy import TAXONOMY
+
 _TOPIC = "带薪年休假"
 _BANDS = {
     "under10": ("满 1 年不满 10 年", 5),
@@ -122,6 +124,7 @@ def _detail(span, pending):
 
 
 class LeavePolicy:
+    taxonomy = TAXONOMY
     domain = "labor_rights"
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)

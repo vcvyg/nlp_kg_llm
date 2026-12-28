@@ -47,7 +47,7 @@ el('back').hidden=!data.workbench
 el('source').textContent=data.counts.Law+' 份文件 · '+data.counts.Article.toLocaleString('en-US')+' 条正文 · 快照 '+data.version.slice(0,10)
 el('closeDoc').onclick=()=>el('original').close()
 
-let preferRelations=false
+let preferredView='',dimension='Who'
 let caseId=0,step=0,custom=false,historyRows=[],requestId=0,connecting=[],busy=false
 const draft=new DraftCompletion(el('draft'))
 draft.catalog=data.prompts.dialogue||[]
@@ -55,7 +55,8 @@ draft.patterns=data.prompts.patterns||[]
 const states={clarify:'待确认',references:'有直接依据',recorded:'仅记录事件',out_of_scope:'超出场景',uncertain:'信息不足',conflict:'说法冲突',missing_evidence:'依据不足'}
 function reset(index){
   ++requestId
-  preferRelations=false
+  preferredView=''
+  dimension='Who'
   busy=false
   custom=index<0
   caseId=index
@@ -243,26 +244,105 @@ function inspect(row,prev){
   if(expired.length)add(facts,'span','已撤回 · '+expired.map(e=>e.source.text).join('、'),'changed')
   const events=t.situation.events
   const canExplore=t.relations?.nodes.some(n=>n.kind==='Event')
+  const hasTree=!!t.relations?.bindings?.length
   function focus(view){
     tabs.replaceChildren()
     detail.replaceChildren()
     panel.replaceChildren()
     connecting=[]
     const tab=(label,key)=>button(tabs,label,()=>{
-      preferRelations=key==='relations'
+      preferredView=key
       focus(key)
     },view===key)
-    tab('5W1H 事件','events')
+    if(hasTree)tab('5W1H 分类','classes')
+    tab('事件图','events')
     if(canExplore)tab('关系图','relations')
     if(t.support_ids.length)tab('引用路径','evidence')
-    if(view==='evidence')path(t,prev?.current,panel,detail)
+    if(view==='classes')classification(t,panel,detail)
+    else if(view==='evidence')path(t,prev?.current,panel,detail)
     else if(view==='relations')relationView(t,panel,detail)
     else if(events.length)eventView(events,panel,detail)
     else add(panel,'p',row.pending?'还缺“'+row.labels[row.pending]+'”这一条件。':'这轮没有可用于判断的新事件。','note')
     if(view==='events'&&!t.support_ids.length)add(detail,'p',t.status==='recorded'?'只记录转述内容，暂不认定新的法律事实。':'本轮未引用条文。','note')
     drawLines()
   }
-  focus(preferRelations&&canExplore?'relations':t.support_ids.length?'evidence':'events')
+  if(preferredView==='relations'&&canExplore)focus('relations')
+  else if(preferredView==='classes'&&hasTree)focus('classes')
+  else if(preferredView==='events')focus('events')
+  else focus(t.support_ids.length?'evidence':hasTree?'classes':'events')
+}
+
+function classification(t,panel,detail){
+  const bindings=t.relations.bindings
+  const events=new Map(t.situation.events.map(e=>[e.id,e]))
+  const names={Who:'参与方',What:'事项',When:'时间',Where:'位置',Why:'原因',How:'方式'}
+  const tax=data.taxonomy
+  const nav=add(panel,'div','','taxnav')
+  const content=add(panel,'div','','taxcontent')
+  function describe(b){
+    const ev=events.get(b.subject)
+    if(ev){
+      const mode={reported:'转述',inferred:'推测',stated:'陈述'}[ev.mode]
+      const state={denied:' · 否定',unknown:' · 未知'}[ev.polarity]||''
+      return '第'+ev.turn+'轮 · '+mode+state
+    }
+    if(b.scope==='rule')return '答复规则'
+    return t.evidence.find(a=>a.id===b.subject)?.name||'原文'
+  }
+  function choose(root){
+    dimension=root
+    nav.replaceChildren()
+    content.replaceChildren()
+    detail.replaceChildren()
+    for(const key of Object.keys(tax)){
+      const count=bindings.filter(b=>b.dimension===key).length
+      const btn=button(nav,'',()=>{preferredView='classes';choose(key)},key===root)
+      add(btn,'strong',key)
+      add(btn,'small',names[key]+' '+count+'条')
+    }
+    const selected=bindings.filter(b=>b.dimension===root)
+    if(!selected.length)add(content,'p','当前没有这一类信息。未提及的内容保留为空。','note')
+    const groups=[...new Set(selected.map(b=>b.category))]
+    for(const group of groups){
+      const part=add(content,'details','','taxgroup')
+      part.open=group!=='文本位置'
+      const list=selected.filter(b=>b.category===group)
+      add(part,'summary',group+'　'+list.length)
+      for(const b of list){
+        const ev=events.get(b.subject)
+        const article=t.evidence.find(a=>a.id===b.subject||a.id===b.target)
+        const row=add(part,'div','','taxrow')
+        const heading=add(row,'div')
+        add(heading,'b',b.kind)
+        if(b.dimension==='Who'&&b.action)add(heading,'small',b.action)
+        if(b.kind==='原文链接'&&article){
+          const link=add(row,'a','打开原文 ↗')
+          link.href=article.sources[0].document
+          link.target='_blank'
+          link.rel='noreferrer'
+        }else add(row,'span',b.value)
+        const label=describe(b)
+        if(article){
+          const quote=t.highlights.find(([key])=>key===article.id)?.[1]
+          button(row,label+' ↗',()=>openArticle(article,article.description.split(b.value).length===2?b.value:quote))
+        }else if(ev){
+          button(row,label,()=>{
+            detail.replaceChildren()
+            add(detail,'small',label+' · '+ev.what)
+            add(detail,'p',ev.source.text,'quote')
+          })
+        }else add(row,'small',label)
+      }
+    }
+    const all=add(content,'details','','taxindex')
+    add(all,'summary','查看 '+root+' 的全部分类')
+    for(const [k,types] of Object.entries(tax[root])){
+      const row=add(all,'p')
+      add(row,'strong',k+'　')
+      add(row,'span',types.join('、'))
+    }
+  }
+  choose(dimension)
 }
 
 // Walk typed edges in the active turn only. Inverse labels read left to right.

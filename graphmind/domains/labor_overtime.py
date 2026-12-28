@@ -15,6 +15,8 @@ from graphmind.events import (
 )
 from graphmind.knowledge import Node, Source, digest
 
+from .labor_taxonomy import TAXONOMY
+
 _TOPIC = "加班工资"
 _DAY = "day_type"
 _REST = "compensatory"
@@ -169,6 +171,7 @@ def _frames(source: Span, pending: str | None, started: bool):
 
 
 class OvertimePolicy:
+    taxonomy = TAXONOMY
     domain = "labor_rights"
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)

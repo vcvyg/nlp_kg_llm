@@ -14,6 +14,7 @@ from .domains import (
     LOADERS,
     PROMPTS,
     RETRIEVERS,
+    TAXONOMIES,
 )
 from .knowledge import build
 from .query import Index
@@ -86,6 +87,7 @@ def render(
     payload = {
         "domain": demo.DOMAIN,
         "title": demo.TITLE,
+        "taxonomy": TAXONOMIES[demo.DOMAIN].tree() if demo.DOMAIN in TAXONOMIES else {},
         "cases": cases,
         "live": live,
         "workbench": workbench,
