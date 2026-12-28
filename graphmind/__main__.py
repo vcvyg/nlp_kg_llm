@@ -11,8 +11,16 @@ from .knowledge import build
 from .query import Index
 
 
+def session_for(index):
+    domain = index.snapshot.domain
+    factory = RETRIEVERS.get(domain)
+    return Conversation(
+        index, POLICIES[domain](), retriever=factory(index) if factory else None
+    )
+
+
 def chat(index, texts):
-    session = Conversation(index, POLICIES[index.snapshot.domain]())
+    session = session_for(index)
     print("劳动权益 · 仅供核对条文，不判断个案。")
     for text in texts:
         result = session.step(text)
@@ -40,7 +48,7 @@ def main():
     retrieve.add_argument("term")
     retrieve.add_argument("--domain", choices=RETRIEVERS, default="labor_rights")
     retrieve.add_argument(
-        "--mode", choices=("graph", "vector", "hybrid"), default="hybrid"
+        "--mode", choices=("graph", "vector", "hybrid", "balanced"), default="hybrid"
     )
     talk = commands.add_parser("chat", help="每个参数代表一轮劳动权益咨询")
     talk.add_argument("messages", nargs="+")
@@ -82,7 +90,7 @@ def main():
         candidates = engine.search(args.term, mode=args.mode)
         print(json.dumps([asdict(c) for c in candidates], ensure_ascii=False, indent=2))
     elif args.command == "analyze":
-        session = Conversation(Index(snapshot), POLICIES[args.domain]())
+        session = session_for(Index(snapshot))
         for message in args.messages:
             turn = session.step(message)
         print(json.dumps(asdict(turn), ensure_ascii=False, indent=2))

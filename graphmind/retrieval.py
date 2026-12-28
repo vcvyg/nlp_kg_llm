@@ -24,6 +24,27 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class ContextMatch:
+    node_id: str
+    graph_rank: int
+    vector_rank: int | None
+    similarity: float | None
+
+
+@dataclass(frozen=True)
+class ContextRanking:
+    terms: tuple[str, ...]
+    matches: tuple[ContextMatch, ...]
+
+
+def _score(graph: int | None, vector: int | None, balanced: bool) -> float:
+    # The original experiment used a two-to-one graph preference. Keep it
+    # intact for reproducing older scores and comparing identical candidates.
+    k, weight = (1, 1) if balanced else (10, 2)
+    return (weight / (k + graph) if graph else 0) + (1 / (k + vector) if vector else 0)
+
+
+@dataclass(frozen=True)
 class SearchQuery:
     """An adapter can add topic names, or restrict all paths to exact targets."""
 
@@ -144,11 +165,55 @@ class Retriever:
                     )
         return {i: tuple(via[i]) for i in sorted(positions, key=positions.__getitem__)}
 
+    def rank_context(
+        self, topic: str, terms: tuple[str, ...], evidence: tuple[Node, ...]
+    ) -> ContextRanking | None:
+        """Rerank a single validated graph hop. No query expansion or public writes."""
+        if not terms or not evidence:
+            return None
+        allowed = {node.id for node in evidence}
+        # Never rank a text match outside the direct neighborhood.
+        actual = {
+            n.id
+            for n in self.index.references(topic, self.predicate)
+            if n.id in self.targets
+        }
+        if actual != allowed:
+            return None
+        ordered = sorted(
+            evidence, key=lambda n: (self.priority(topic, n), n.name, n.id)
+        )
+        similarities = self._sparse.search(
+            " ".join(terms), allowed, self.min_similarity
+        )
+        vectors = {
+            i: r
+            for r, i in enumerate(
+                sorted(
+                    similarities,
+                    key=lambda i: (-similarities[i], self.targets[i].name, i),
+                ),
+                1,
+            )
+        }
+        matches = [
+            ContextMatch(n.id, rank, vectors.get(n.id), similarities.get(n.id))
+            for rank, n in enumerate(ordered, 1)
+        ]
+        matches.sort(
+            key=lambda m: (
+                -_score(m.graph_rank, m.vector_rank, True),
+                m.vector_rank or math.inf,
+                m.graph_rank,
+            )
+        )
+        return ContextRanking(terms, tuple(matches))
+
     def search(
         self, text: str, limit: int = 5, mode: str = "hybrid"
     ) -> list[Candidate]:
-        """Weighted reciprocal rank fusion (k=10, graph 2, vector 1). Ranks start at 1."""
-        if mode not in {"graph", "vector", "hybrid"}:
+        """One-based reciprocal ranks. Both fusion modes see exactly the same hits."""
+        if mode not in {"graph", "vector", "hybrid", "balanced"}:
             raise ValueError("unknown retrieval mode")
         if limit <= 0 or not text.strip():
             return []
@@ -179,9 +244,7 @@ class Retriever:
         vectors = {i: n for n, i in enumerate(order, 1)}
 
         def candidate(i):
-            score = 2 / (10 + ranks[i]) if i in ranks else 0
-            if i in vectors:
-                score += 1 / (10 + vectors[i])
+            score = _score(ranks.get(i), vectors.get(i), mode == "balanced")
             return Candidate(
                 self.targets[i],
                 score,
@@ -192,5 +255,15 @@ class Retriever:
             )
 
         candidates = [candidate(i) for i in ranks.keys() | vectors.keys()]
-        candidates.sort(key=lambda c: (-c.score, c.node.name, c.node.id))
+        if mode == "balanced":
+            candidates.sort(
+                key=lambda c: (
+                    -c.score,
+                    c.vector_rank or math.inf,
+                    c.node.name,
+                    c.node.id,
+                )
+            )
+        else:
+            candidates.sort(key=lambda c: (-c.score, c.node.name, c.node.id))
         return candidates[:limit]

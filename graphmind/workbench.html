@@ -36,11 +36,23 @@ article,aside{background:var(--paper);border:1px solid var(--line);border-radius
 .tools button,.row button{font-size:13px;padding:6px 11px}
 .tag,.flag{color:var(--green);font-size:12px;font-weight:600;background:var(--mint);border-radius:6px;padding:4px 9px}
 .flag{background:#fff1dc;color:var(--warn)}
+.welcome{margin:24px 0 12px}
+.welcome h2{font-size:22px}
+#labor article:has(#text:not(:placeholder-shown)) .welcome .tools{display:none}
+#thread:has(.welcome){min-height:0}
 #thread{margin:18px 0 0;max-height:655px;overflow:auto;min-height:164px}
 .speech{border-radius:14px 14px 14px 3px;background:#f1f5f4;margin:10px 0;padding:11px 15px;max-width:92%;width:fit-content;overflow-wrap:anywhere}
 .mine{background:var(--green);color:white;border-radius:14px 14px 3px 14px;margin-left:auto}
 input{padding:12px 14px;border:1px solid #bdcfca;border-radius:10px;flex:1;min-width:0;background:#fdfefd;font-size:16px}
 .primary,.primary:hover{background:var(--ink);color:white;padding:12px 19px;white-space:nowrap}
+.compose{position:relative;min-width:0;flex:1}
+.compose input{width:100%;font-family:inherit}
+.ghost{position:absolute;inset:0;pointer-events:none;white-space:pre;overflow:hidden;color:#69847f;font-size:16px;padding:12px 14px;border:1px solid transparent}
+.predict{background:#fff;border:1px solid #c9ded6;border-radius:12px;box-shadow:0 4px 14px #15352e0b;padding:6px;margin:8px 0}
+.predict::before{content:'接着写 · 点选填入，或按 Tab 补全';display:block;font-size:12px;color:var(--soft);padding:3px 9px}
+.predict [role=option]{cursor:pointer;font-size:14px;overflow-wrap:anywhere;padding:7px 9px;border-radius:7px;line-height:1.6}
+.predict [aria-selected=true],.predict [role=option]:hover{background:var(--mint);color:var(--green)}
+#choices:has(+ .predict:not([hidden])),#questionList:not([hidden])+#queryExamples{display:none}
 form+small{display:block;margin-top:10px}
 .block{margin-top:20px;border-top:1px solid var(--line);padding-top:17px}
 .block .row{padding:3px 0;font-size:14px}
@@ -116,6 +128,10 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
 #passage .origin{font-size:14px;color:var(--soft);margin:8px 0}
 #passage button{font-size:14px;margin-top:16px}
 #bench{margin:16px 0;padding:13px 18px;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+#rankInfo summary{font-size:14px;color:var(--green);cursor:pointer}
+#rankRows .row{gap:10px;font-size:14px}
+#rankRows .row small{white-space:nowrap}
+#reportBody .selected{background:#edf8f3;color:var(--green)}
 #bench summary{color:var(--green);font-size:15px;font-weight:650}
 #reportBody table{width:100%;border-collapse:collapse;color:var(--ink);font-size:14px;line-height:1.7;margin:9px 0}
 #reportBody th,#reportBody td{border-bottom:1px solid var(--line);padding:6px 3px;text-align:right;font-variant-numeric:tabular-nums}
@@ -132,6 +148,7 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
  #retrieve .tools{gap:4px}
  #retrieve .tools button{padding:6px 9px}
  #passage{scroll-margin-top:10px}
+ .predict::before{content:'接着写 · 点选填入，还可以修改'}
  #bench{padding:12px}
  #reportBody .cases{grid-template-columns:1fr;gap:0}
  #reportBody table{font-size:13px}
@@ -161,7 +178,7 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
   <h1>劳动权益知识图谱</h1>
   <p class="muted">选择一个场景，或直接说说遇到的事。可以随时更正细节，查看回答依据如何变化。</p>
   <div class="tools" id="scenarios" aria-label="切换示例并开始新对话">
-   <button id="contract">合同去向</button><button id="overtime">加班工资</button><button id="leave">年假天数</button><button id="notice">到岗通知</button>
+   <button id="contract">合同去向</button><button id="overtime">加班工资</button><button id="leave">年假天数</button><button id="injury">工伤申请时限</button><button id="notice">到岗通知</button>
    <button id="multiple">多事件与更正</button><button id="blank">自己输入</button>
   </div>
   <div class="grid">
@@ -169,7 +186,8 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
     <div class="row"><h2>情境对话</h2><button id="reset">重新开始</button></div>
     <div id="thread" role="log" aria-label="对话记录"></div>
     <div id="choices" class="tools"></div>
-    <form id="talk"><input id="text" maxlength="300" required placeholder="说说发生了什么…" aria-label="补充事实"><button class="primary">发送</button></form>
+    <div class="predict" id="textList" role="listbox" aria-label="输入补全" hidden></div>
+    <form id="talk"><div class="compose"><input id="text" maxlength="300" required placeholder="说说发生了什么…" aria-label="补充事实"><span id="textGhost" class="ghost" aria-hidden="true"></span></div><button class="primary">发送</button></form>
     <small>本机规则演示 · 最多 8 轮 · 请勿输入个人信息</small>
    </article>
    <aside aria-live="polite">
@@ -197,6 +215,10 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
     <div id="contractFocus">
      <div class="block" id="facts"></div>
      <div id="topics" class="tools"></div>
+     <details class="block" id="rankInfo" hidden>
+      <summary>条文排序 · <span id="rankTerms"></span></summary>
+      <div id="rankRows"></div>
+     </details>
      <div class="block"><h3>本轮可核对的条文</h3><div id="sources"></div></div>
     </div>
     <details id="eventFocus" class="block" hidden>
@@ -209,18 +231,20 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
  </section>
  <section id="retrieve" hidden>
   <h1>条文检索</h1>
-  <p class="muted">同一个问题可以用三种方式查找。这里的候选条文只供核对，不会改写对话中的事实和引用。</p>
-  <form id="finder"><input id="question" maxlength="300" required value="休息日安排补休还有加班费吗？" aria-label="检索问题"><button class="primary">检索</button></form>
+  <p class="muted">同一个问题可以用四种方式查找。这里的候选条文只供核对，不会改写对话中的事实和引用。</p>
+  <form id="finder"><div class="compose"><input id="question" maxlength="300" required value="休息日安排补休还有加班费吗？" aria-label="检索问题"><span id="questionGhost" class="ghost" aria-hidden="true"></span></div><button class="primary">检索</button></form>
+  <div class="predict" id="questionList" role="listbox" aria-label="输入补全" hidden></div>
   <div id="queryExamples" class="tools"></div>
   <details id="bench">
-   <summary>对照实验 · 查看三种检索方式的得分和分歧题</summary>
+   <summary>对照实验 · 查看独立验证集与开发集的得分和分歧题</summary>
    <div id="reportBody"></div>
   </details>
   <div class="grid">
    <article>
     <div class="row"><h2>候选条文</h2><span class="tag" id="hitCount"></span></div>
     <div id="modes" class="tools" aria-label="检索方式">
-     <button data-mode="hybrid" aria-pressed="true">双路融合</button>
+     <button data-mode="balanced" aria-pressed="true">等权融合</button>
+     <button data-mode="hybrid" aria-pressed="false">原融合</button>
      <button data-mode="graph" aria-pressed="false">仅图谱</button>
      <button data-mode="vector" aria-pressed="false">仅向量</button>
     </div>
@@ -247,6 +271,7 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
  </section>
  <p id="error" role="alert"></p>
 </main>
+<script src="/completion.js"></script>
 <script src="/graph.js"></script>
 <script>
 const el=id=>document.getElementById(id)
@@ -321,6 +346,16 @@ function renderEvents({events,links,superseded},values){
   }
  }
 }
+const draft=new DraftCompletion(el('text')), queryDraft=new DraftCompletion(el('question'))
+api('prompts/labor_rights').then(data=>{
+ draft.catalog=data.dialogue
+ draft.patterns=data.patterns
+ draft.starters=data.starters
+ showStarters()
+ queryDraft.catalog=data.search
+ draft.render()
+ queryDraft.render()
+}).catch(()=>{}) // Completion is optional. Keep the forms usable without it.
 const visual = new GraphView()
 api('map/labor_rights').then(graph=>visual.load(graph)).catch(()=>visual.load(null))
 let messages=[], busy=false
@@ -333,6 +368,8 @@ async function talk(next){
  try{
   const {history,current:t,labels,values,choices:options}=await api('dialogue',{messages:next})
   messages=next
+  draft.hide()
+  draft.context=options
   el('text').value=''
   const thread=el('thread')
   thread.replaceChildren()
@@ -365,6 +402,19 @@ async function talk(next){
   }
   if(!t.hypotheses.length)add(topics,'small','本轮未采用新的判断依据。')
   if(!t.evidence.length)add(sources,'p','本轮暂不引用。','muted')
+  el('rankInfo').hidden=!t.ranking
+  const ranks=el('rankRows')
+  ranks.replaceChildren()
+  el('rankTerms').textContent=t.ranking?.terms.join(' · ')||''
+  if(t.ranking){
+   add(ranks,'small','只对图谱直接关联的条文做等权排序。下方原文优先展示实际引用。')
+   const names=new Map(t.evidence.map(n=>[n.id,n.name]))
+   t.ranking.matches.forEach((m,i)=>{
+    const row=add(ranks,'div','','row')
+    add(row,'span',(i+1)+'　'+names.get(m.node_id))
+    add(row,'small','图谱 '+m.graph_rank+' · 向量 '+(m.vector_rank||'—'))
+   })
+  }
   const related=t.evidence.filter(n=>!t.support_ids.includes(n.id))
   let other
   if(related.length>1){
@@ -451,25 +501,49 @@ for(const name of views)el(name+'Tab').onclick=()=>{
  if(name==='retrieve'&&!el('hits').children.length)retrieve()
 }
 for(const term of ['BERT','Transformer','指令微调','注意力机制'])chip(el('examples'),term,()=>search(term))
-el('talk').onsubmit=e=>{e.preventDefault();if(el('text').value.trim())talk([...messages,el('text').value.trim()])}
+el('talk').onsubmit=e=>{e.preventDefault();if(!draft.composing&&el('text').value.trim())talk([...messages,el('text').value.trim()])}
 el('search').onsubmit=e=>{e.preventDefault();if(el('term').value.trim())search(el('term').value.trim())}
-el('reset').onclick=el('contract').onclick=()=>talk(['我手上没有劳动合同'])
+el('contract').onclick=()=>talk(['我手上没有劳动合同'])
 el('overtime').onclick=()=>talk(['公司让我周六在长沙加班了三小时，加班费怎么算？'])
 el('leave').onclick=()=>talk(['我每年有几天带薪年假？'])
+el('injury').onclick=()=>talk(['申请工伤认定有时间限制吗？'])
 el('notice').onclick=()=>talk(['老板昨天在长沙通过微信通知我，因为项目结束，下个月不用来了。这算辞退吗？'])
 el('multiple').onclick=()=>talk(['上个月我在武汉入职，后来我加班了三小时。我没签劳动合同。','不对，昨天我和公司签了劳动合同，但公司没给我一份。'])
-el('blank').onclick=()=>{
+function startEmpty(focus){
+
  if(busy)return
  messages=[]
- for(const id of ['thread','choices','timeline','facts','topics','sources','intent','error'])el(id).replaceChildren()
+ draft.context=[]
+ draft.hide()
+ for(const id of ['thread','choices','timeline','facts','topics','rankTerms','rankRows','sources','intent','error'])el(id).replaceChildren()
+ el('choices').hidden=true
  el('contractFocus').hidden=true
  el('eventFocus').hidden=true
  visual.update(null)
  el('status').textContent='等待输入'
  el('text').value=''
- el('text').focus()
+ const welcome=add(el('thread'),'div','','welcome')
+ add(welcome,'h2','想先聊哪件事？')
+ add(welcome,'p','先写几个字，比如“公司没”或“我想”。点选建议后，还可以继续改。','muted')
+ add(welcome,'div','','tools')
+ showStarters()
+ if(focus)el('text').focus()
 }
-let requestNo=0,mode='hybrid'
+function showStarters(){
+ const starts=el('thread').querySelector('.welcome .tools')
+ if(!starts||!draft.starters)return
+ starts.replaceChildren()
+ for(const text of draft.starters){
+  chip(starts,text+'…',()=>{
+   if(el('text').value.trim())return
+   el('text').value=text
+   el('text').focus()
+   draft.render()
+  })
+ }
+}
+el('blank').onclick=el('reset').onclick=()=>startEmpty(true)
+let requestNo=0,mode='balanced'
 function readCandidate(hit,position){
  const pane=el('passage'),n=hit.node,prop=Object.fromEntries(n.properties),ref=n.sources[0]
  pane.replaceChildren()
@@ -481,7 +555,7 @@ function readCandidate(hit,position){
  official.rel='noopener noreferrer'
  add(pane,'div',[prop.chapter,prop.section,'版本 '+ref.version].filter(Boolean).join(' · '),'origin')
  const ranks=add(pane,'div','','ranks')
- if(mode==='hybrid')add(ranks,'span','融合第 '+position+' 位','tag')
+ if(mode==='hybrid'||mode==='balanced')add(ranks,'span','融合第 '+position+' 位','tag')
  if(hit.graph_rank)add(ranks,'span','图谱第 '+hit.graph_rank+' 位','tag')
  if(hit.vector_rank)add(ranks,'span','向量第 '+hit.vector_rank+' 位','tag')
  if(prop.excluded)add(pane,'p',prop.excluded,'flag')
@@ -496,6 +570,7 @@ function readCandidate(hit,position){
  })
 }
 async function retrieve(){
+ queryDraft.hide()
  const term=el('question').value.trim()
  if(!term){el('question').focus();return}
  const ticket=++requestNo, box=el('hits')
@@ -534,7 +609,7 @@ for(const b of modes)b.onclick=()=>{
  for(const item of modes)item.setAttribute('aria-pressed',String(item===b))
  retrieve()
 }
-el('finder').onsubmit=e=>{e.preventDefault();retrieve()}
+el('finder').onsubmit=e=>{e.preventDefault();if(!queryDraft.composing)retrieve()}
 for(const text of ['休息日安排补休还有加班费吗？','申请工伤认定需要哪些材料？','仲裁时效是多久？','劳动合同法第16条']){
  chip(el('queryExamples'),text,()=>{el('question').value=text;retrieve()})
 }
@@ -545,49 +620,64 @@ el('bench').ontoggle=async()=>{
  if(!el('bench').open||box.children.length)return
  add(box,'p','读取离线评测结果…')
  try{
-  const report=await api('evaluation/labor_rights')
+  const archive=await api('evaluation/labor_rights?comparison=true')
   box.replaceChildren()
-  const rows=report.rankings.filter(r=>r.split==='natural')
-  add(box,'p','本次使用 '+rows.length+' 道人工编写的自然问句。只看目标条文排在第几位，不评判回答是否正确。')
-  const table=add(box,'table',''),head=add(table,'thead',''),title=add(head,'tr','')
-  for(const text of ['检索方式','首位命中','前三命中','MRR@5'])add(title,'th',text)
-  const body=add(table,'tbody','')
-  const hit=(row,method,k)=>row[method].slice(0,k).some(key=>row.gold.includes(key))
-  for(const [key,name] of Object.entries({graph:'仅图谱',vector:'仅向量',hybrid:'双路融合'})){
-   const tr=add(body,'tr','')
-   add(tr,'th',name)
-   for(const k of [1,3])add(tr,'td',rows.filter(r=>hit(r,key,k)).length+' / '+rows.length)
-   add(tr,'td',report.scores.natural[key]['mrr@5'].toFixed(4))
-  }
-  add(box,'small','MRR@5 为前五名中首个目标条文的排名倒数均值。精确条号和域外问题单独评测。')
-  const cases=add(box,'div','','cases')
-  for(const [a,b,label] of [['hybrid','vector','融合补回'],['vector','hybrid','融合漏掉']]){
-   const list=rows.filter(r=>hit(r,a,3)&&!hit(r,b,3))
-   const column=add(cases,'div','')
-   add(column,'h3',label+' · '+list.length+' 题')
-   for(const row of list){
-    const button=chip(column,row.query,()=>{
-     el('question').value=row.query
-     el('bench').open=false
-     el('modes').querySelector('[data-mode=hybrid]').click()
-     el('finder').scrollIntoView({block:'start'})
-    })
-    button.className='case'
-    const rank=m=>{
-     const i=row[m].findIndex(id=>row.gold.includes(id))
-     return i<0?'未入前五':'第 '+(i+1)+' 位'
-    }
-    add(button,'small','向量'+rank('vector')+' · 融合'+rank('hybrid')+'　重新检索 ↗')
+  const tabs=add(box,'div','','tools'), content=add(box,'div','')
+  function show(split,against){
+   for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.split===split))
+   content.replaceChildren()
+   const report=archive[split], rows=report.rankings.filter(r=>r.split==='natural')
+   add(content,'p',rows.length+' 道模拟咨询问句，按标注的目标条文计分。分数只反映检索排名。')
+   const table=add(content,'table',''),title=add(add(table,'thead',''),'tr','')
+   for(const text of ['检索方式','首位命中','前三命中','MRR@5'])add(title,'th',text)
+   const body=add(table,'tbody','')
+   const hit=(row,method,k)=>row[method].slice(0,k).some(key=>row.gold.includes(key))
+   const names={graph:'仅图谱',vector:'仅向量',hybrid:'原融合',balanced:'等权融合'}
+   for(const [key,name] of Object.entries(names)){
+    const tr=add(body,'tr','',key==='balanced'?'selected':'')
+    add(tr,'th',name)
+    for(const k of [1,3])add(tr,'td',rows.filter(r=>hit(r,key,k)).length+' / '+rows.length)
+    add(tr,'td',report.scores.natural[key]['mrr@5'].toFixed(4))
    }
+   add(content,'small','MRR@5 取前五名中首个目标条文排名的倒数均值。精确条号与域外问题另计。')
+   const switches=add(content,'div','','tools')
+   for(const m of ['hybrid','vector']){
+    const b=chip(switches,'等权融合 vs '+names[m],()=>show(split,m))
+    b.setAttribute('aria-pressed',String(m===against))
+   }
+   const cases=add(content,'div','','cases')
+   for(const [a,b,label] of [['balanced',against,'等权融合补回'],[against,'balanced','等权融合漏掉']]){
+    const list=rows.filter(r=>hit(r,a,3)&&!hit(r,b,3))
+    const column=add(cases,'div','')
+    add(column,'h3',label+' · 前三名 · '+list.length+' 题')
+    for(const row of list){
+     const button=chip(column,row.query,()=>{
+      el('question').value=row.query
+      el('bench').open=false
+      el('modes').querySelector('[data-mode=balanced]').click()
+      el('finder').scrollIntoView({block:'start'})
+     })
+     button.className='case'
+     const rank=m=>{
+      const i=row[m].findIndex(id=>row.gold.includes(id))
+      return i<0?'未入前五':'第 '+(i+1)+' 位'
+     }
+     add(button,'small',names[against]+rank(against)+' · 等权融合'+rank('balanced')+'　重新检索 ↗')
+    }
+   }
+   add(content,'small','离线评测 · 图谱版本 '+archive.snapshot.slice(0,10)+' · 题集 '+report.suite_sha256.slice(0,10))
   }
-  add(box,'small','保存的评测结果 · 图谱版本 '+report.snapshot.slice(0,10)+' · 题集 '+report.suite_sha256.slice(0,10))
+  for(const [key,name] of [['holdout','独立验证集'],['development','开发集']]){
+   chip(tabs,name,()=>show(key,'vector')).dataset.split=key
+  }
+  show('holdout','vector')
  }catch(e){
   box.replaceChildren()
   add(box,'p','评测报告缺失或版本不一致，请重新生成报告。')
  }
 }
 
-el('reset').click()
+startEmpty(false)
 loadAudit().catch(report)
 </script>
 </body>

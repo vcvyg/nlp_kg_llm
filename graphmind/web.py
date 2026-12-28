@@ -10,7 +10,15 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, StrictStr
 
 from .dialogue import Conversation, Turn
-from .domains import CONTROLS, LOADERS, POLICIES, REPORTS, RETRIEVERS
+from .domains import (
+    COMPARISONS,
+    CONTROLS,
+    LOADERS,
+    POLICIES,
+    PROMPTS,
+    REPORTS,
+    RETRIEVERS,
+)
 from .knowledge import build
 from .query import Index, Subgraph
 from .retrieval import Candidate
@@ -35,7 +43,7 @@ class SearchInput(BaseModel):
 
 
 class RetrievalInput(SearchInput):
-    mode: Literal["graph", "vector", "hybrid"] = "hybrid"
+    mode: Literal["graph", "vector", "hybrid", "balanced"] = "hybrid"
 
 
 def create_app() -> FastAPI:
@@ -54,6 +62,17 @@ def create_app() -> FastAPI:
     def graph_script():
         script = Path(__file__).with_name("graph.js").read_text(encoding="utf-8")
         return Response(script, media_type="text/javascript")
+
+    @app.get("/completion.js")
+    def completion_script():
+        script = Path(__file__).with_name("completion.js").read_text(encoding="utf-8")
+        return Response(script, media_type="text/javascript")
+
+    @app.get("/api/prompts/{domain}")
+    def prompts(domain: str):
+        if domain not in PROMPTS or domain not in indexes:
+            raise HTTPException(404, "该领域未启用输入提示。")
+        return PROMPTS[domain](indexes[domain])
 
     @app.get("/api/audit")
     def audit():
@@ -121,10 +140,11 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/api/evaluation/{domain}")
-    def report(domain: str):
-        if domain not in REPORTS or domain not in indexes:
+    def report(domain: str, comparison: bool = False):
+        reports = COMPARISONS if comparison else REPORTS
+        if domain not in reports or domain not in indexes:
             raise HTTPException(404, "暂无对照报告。")
-        path = Path(__file__).resolve().parents[1] / "evaluation" / REPORTS[domain]
+        path = Path(__file__).resolve().parents[1] / "evaluation" / reports[domain]
         if not path.is_file():
             raise HTTPException(404, "暂无对照报告。")
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -148,7 +168,11 @@ def create_app() -> FastAPI:
             raise HTTPException(400, "请提交 1 至 8 条非空陈述，每条不超过 300 字。")
         if payload.domain not in POLICIES:
             raise HTTPException(400, "该领域未启用对话。")
-        session = Conversation(indexes[payload.domain], POLICIES[payload.domain]())
+        session = Conversation(
+            indexes[payload.domain],
+            POLICIES[payload.domain](),
+            retriever=retrievers.get(payload.domain),
+        )
         turns = [session.step(t) for t in payload.messages]
         controls = CONTROLS.get(payload.domain)
         labels, values, choices = (

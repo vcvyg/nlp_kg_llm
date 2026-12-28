@@ -22,7 +22,7 @@ class GraphView {
 
   load(snapshot) {
     this.snapshot = snapshot
-    if (this.turn) this.update(this.turn)
+    this.update(this.turn)
   }
 
   update(turn) {
@@ -34,7 +34,7 @@ class GraphView {
     el('currentGraph').disabled = !hasPath && !this.event
     el('currentGraph').textContent = this.event ? '会话事件' : '本轮路径'
     el('wholeGraph').disabled = !this.snapshot
-    this.render(!!turn && !hasPath && !this.event)
+    this.render(!hasPath && !this.event)
   }
 
   render(all) {
@@ -68,7 +68,7 @@ class GraphView {
       this.overview(graph)
       return
     }
-    el('graphHint').textContent = graph.nodes.length+' 个节点 · '+graph.links.length+' 条关系 · 点节点核对出处'
+    el('graphHint').textContent = '本轮 '+graph.nodes.length+' 个节点 · '+graph.links.length+' 条关系'+(this.snapshot?'　全图 '+this.snapshot.nodes.length.toLocaleString('zh-CN')+' 个节点 · '+this.snapshot.links.length.toLocaleString('zh-CN')+' 条关系':'')+'　点节点核对出处'
     this.drawKnowledge(graph, t)
   }
 
@@ -235,7 +235,8 @@ class GraphView {
     const laws = graph.nodes.filter(n => n.kind === 'Law')
     // This view only receives the active evidence path. The snapshot supplies
     // all IDs, names and endpoints; positions never determine a relationship.
-    articles.sort((a,b) => a.name.length-b.name.length || a.name.localeCompare(b.name,'zh'))
+    const order = new Map(t.evidence.map((n,i)=>[n.id,i]))
+    articles.sort((a,b) => Number(direct.has(b.id))-Number(direct.has(a.id)) || order.get(a.id)-order.get(b.id))
     laws.sort((a,b) => {
       const source=n=>articles.findIndex(x=>graph.links.some(e=>e.left===x.id&&e.right===n.id))
       return source(a)-source(b)

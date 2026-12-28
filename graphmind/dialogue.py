@@ -9,6 +9,7 @@ from typing import Protocol
 from .events import Contradiction, EventSchema, Extraction, Fact, Situation
 from .knowledge import Node
 from .query import Index, Subgraph
+from .retrieval import ContextRanking, Retriever
 
 EMPTY_GRAPH = Subgraph()
 
@@ -64,12 +65,24 @@ class Turn:
     evidence_graph: Subgraph = EMPTY_GRAPH
     support_ids: tuple[str, ...] = ()
     highlights: tuple[tuple[str, str], ...] = ()
+    ranking: ContextRanking | None = None
 
 
 class Conversation:
     """Recompute candidates on every turn. No conversation data is sent to the index."""
 
-    def __init__(self, index: Index, policy: Policy, max_questions: int = 2):
+    def __init__(
+        self,
+        index: Index,
+        policy: Policy,
+        max_questions: int = 2,
+        *,
+        retriever: Retriever | None = None,
+    ):
+        if retriever is not None and retriever.index is not index:
+            raise ValueError("conversation and retriever must share an index")
+        self.retriever = retriever
+        self.context_terms = getattr(policy, "context_terms", None)
         self.index = index
         self.select = getattr(policy, "select", None)
         self.turn = 0
@@ -109,6 +122,7 @@ class Conversation:
             graph=EMPTY_GRAPH,
             support=(),
             highlights=(),
+            ranking=None,
         ):
             return Turn(
                 status,
@@ -122,6 +136,7 @@ class Conversation:
                 graph,
                 support,
                 highlights,
+                ranking,
             )
 
         if obs.stop:
@@ -191,6 +206,14 @@ class Conversation:
                 return decision(
                     "missing_evidence", "我暂时没法确认这种情况该怎么处理。"
                 )
+            # Ranking affects presentation only. Determine support before sorting.
+            ranking = None
+            if self.retriever is not None and self.context_terms:
+                terms = self.context_terms(topics[0], self.facts.copy())
+                ranking = self.retriever.rank_context(topics[0], terms, evidence)
+                if ranking:
+                    nodes = {node.id: node for node in evidence}
+                    evidence = tuple(nodes[m.node_id] for m in ranking.matches)
             return result(
                 "references",
                 reply.message,
@@ -200,6 +223,7 @@ class Conversation:
                 graph=graph,
                 support=reply.support_ids,
                 highlights=reply.highlights,
+                ranking=ranking,
             )
 
         # Choose the fact separating the most remaining pairs. Policy order breaks ties.
