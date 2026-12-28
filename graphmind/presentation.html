@@ -104,12 +104,28 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
 .pair button{color:var(--teal);font-weight:600;background:#edf8f4;border-color:#cae5dd}
 .mined .pick{display:flex;text-align:left;align-items:baseline;gap:12px;width:100%;border:none}
 .mined .pick small{flex:0 0 45%}.mined strong{font-weight:600}
+#normLayout{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2.2fr);gap:16px;margin:15px 0;align-items:start}
+#evFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+#evFilters select{width:100%;min-width:0;background:#f6f9f8;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:14px;padding:9px;color:var(--ink)}
+#evTerm{width:100%}#evList{max-height:52vh;overflow:auto;display:grid;gap:7px;margin-top:6px}
+#evList button{text-align:left;line-height:1.5;padding:10px 12px}
+#evList small{display:block;margin-top:2px}#evList .tag{margin-right:7px}
+#evExamples button{font-size:14px}
+#evDetail{overflow-wrap:anywhere}.evSource{margin:15px 0;background:#f4f8f7;padding:14px;border-left:3px solid var(--teal);line-height:1.8}
+.evSource p+p{margin-top:8px}.evSource mark{background:#ffde9a;color:#483516}
+.evHead{display:inline-flex;align-items:center;gap:10px;font-size:20px;font-weight:650;background:var(--teal);padding:10px 15px;border-radius:10px;color:white}
+.evHead.negative{background:#95402f}.evBranch{margin-left:16px;border-left:1px solid #9ec6bc;padding:5px 0 4px;display:grid;gap:5px}
+.evBranch button{position:relative;margin-left:18px;display:grid;grid-template-columns:minmax(115px,30%) 1fr;gap:12px;text-align:left;padding:9px 12px;align-items:center}
+.evBranch button:before{content:"";position:absolute;width:19px;left:-20px;top:50%;border-top:1px solid #9ec6bc}
+.evBranch small{display:block}.evBranch b{font-size:15px;color:var(--teal)}
+#evDetail .note{margin-top:14px}#evDetail details{margin:14px 0;cursor:pointer}#evDetail summary{color:var(--teal)}
+@media(max-width:800px){#normLayout{grid-template-columns:minmax(0,1fr)}#evList{max-height:180px}.evBranch button{grid-template-columns:1fr;gap:2px}.evBranch small{display:inline;margin-right:5px}.evBranch{margin-left:6px}header nav button.plain{padding:6px;font-size:14px}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
  <div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#0d6459"/><path d="M9 24L17 10L27 22Z" stroke="white" stroke-width="1.7" fill="none"/><circle cx="9" cy="24" r="3.6" fill="white"/><circle cx="17" cy="10" r="3.6" fill="white"/><circle cx="27" cy="22" r="3.6" fill="#ffcd7d"/></svg><b>GraphMind</b><small id="product"></small></div>
- <nav aria-label="演示视图"><button class="plain" id="showCase">案例推演</button><button class="plain" id="showMap">领域全图</button><button class="plain" id="showStats">评测结果</button></nav>
+ <nav aria-label="演示视图"><button class="plain" id="showCase">案例推演</button><button class="plain" id="showNorm">规范事件</button><button class="plain" id="showMap">领域全图</button><button class="plain" id="showStats">评测结果</button></nav>
  <div class="tools"><small id="mode"></small><a id="back" href="/" hidden>实验台</a><button id="full" class="plain">全屏</button></div>
 </div></header>
 <main>
@@ -132,6 +148,19 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
   </aside>
  </div>
 </section>
+<section id="normPage" hidden>
+ <div class="row title"><h1>法条里的事件与角色</h1><small id="evCount"></small></div>
+ <div id="evExamples" class="tools"></div>
+ <div id="normLayout">
+  <aside class="panel">
+   <input id="evTerm" type="search" placeholder="搜索条文、主体或行为" aria-label="搜索规范事件">
+   <div id="evFilters"></div>
+   <div class="row"><b id="evTotal"></b><button id="evClear" class="plain">重置</button></div>
+   <div id="evList"></div>
+  </aside>
+  <article id="evDetail" class="panel" aria-live="polite"></article>
+ </div>
+</section>
 <section id="mapPage" hidden>
  <div class="row title"><h1>劳动权益知识图谱</h1><div id="mapStats"></div></div>
  <div class="grid" id="mapPanel">
@@ -151,6 +180,7 @@ dialog p{margin:15px 0;white-space:pre-wrap}dialog::backdrop{background:#1327297
 /* completion.js */
 /* graph.js */
 /* presentation.js */
+/* event_view.js */
 </script>
 </body>
 </html>

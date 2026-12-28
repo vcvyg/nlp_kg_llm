@@ -134,10 +134,11 @@ python -S -m evaluation.ranking_comparison --output output/ranking.json
 
 ### 从原话到事件
 
-**全量法条抽取。** 在「领域全图」点 5W1H 示例，或搜原文词语后选择条文。29 份文件的 1,457 条正文均命中候选，619 条中抽到 1,214 处实体间直接关系。另有 1 份附录单独统计。原 8 条的已核对片段继续用于问答，自动候选独立展示。[查看分类口径与导出步骤](docs/event-relations.md#全量法条抽取与复核) · [逐文件统计](data/labor_rights/semantics/documents.csv)
+**规范事件图谱。** 打开「规范事件」，选「试用期解除」「工伤认定申请」或「谁缴保险费」，点关系查看原文。全库扫描 29 份资料，457 条正文形成 674 个候选事件和 2,166 条事件参数关系。其余 1,000 条正文保留可查原文与词语。按规范类型、角色与动作查询时以事件为单位，保留条件、例外及出处。候选与正式对话依据隔离。[关系模型和数据口径](docs/event-relations.md#按事件查询规范关系) · [类型声明](data/labor_rights/events/schema.json) · [回归检查](evaluation/norm_checks.json)
 
 ```bash
-python3 -S -m graphmind extract --domain labor_rights --output /tmp/graphmind-review
+python3 -S -m graphmind events --mode 禁止 --action 解除 --predicate 例外条件
+python3 -S -m graphmind events --output /tmp/graphmind-events
 ```
 
 **5W1H 先分类，再展开。** [完整分类树](data/labor_rights/taxonomy.json)按维度、子类、具体类型组织。演示页点击「5W1H 分类」后，选择 Who 查看主体、受体和涉及方，选择 Where 区分事发地与引用在法规中的位置。每条记录可追溯到对应事件、规则或条文。详见[可复现示例与范围](docs/event-relations.md)。

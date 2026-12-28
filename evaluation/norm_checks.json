@@ -1,0 +1,559 @@
+{
+  "documents": 29,
+  "checks": 39,
+  "outcomes": {
+    "matched": 39
+  },
+  "cases": [
+    {
+      "source": "contract:28",
+      "locator": "《中华人民共和国劳动合同法》第二十八条",
+      "start": 0,
+      "text": "劳动合同被确认无效，劳动者已付出劳动的，用人单位应当向劳动者支付劳动报酬",
+      "expected": [
+        "义务",
+        "支付"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "contract:21",
+      "locator": "《中华人民共和国劳动合同法》第二十一条",
+      "start": 0,
+      "text": "在试用期中，除劳动者有本法第三十九条和第四十条第一项、第二项规定的情形外，用人单位不得解除劳动合同",
+      "expected": [
+        "禁止",
+        "解除"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "injury:10",
+      "locator": "《工伤保险条例》第十条第一款",
+      "start": 0,
+      "text": "用人单位应当按时缴纳工伤保险费",
+      "expected": [
+        "义务",
+        "缴纳"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "injury:10",
+      "locator": "《工伤保险条例》第十条第一款",
+      "start": 16,
+      "text": "职工个人不缴纳工伤保险费",
+      "expected": [
+        "否定|义务豁免",
+        "缴纳"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "insurance:33",
+      "locator": "《中华人民共和国社会保险法》第三十三条",
+      "start": 0,
+      "text": "职工应当参加工伤保险，由用人单位缴纳工伤保险费，职工不缴纳工伤保险费",
+      "expected": [
+        "义务",
+        "参加"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "insurance:33",
+      "locator": "《中华人民共和国社会保险法》第三十三条",
+      "start": 0,
+      "text": "职工应当参加工伤保险，由用人单位缴纳工伤保险费，职工不缴纳工伤保险费",
+      "expected": [
+        "责任分配|义务",
+        "缴纳"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "insurance:33",
+      "locator": "《中华人民共和国社会保险法》第三十三条",
+      "start": 0,
+      "text": "职工应当参加工伤保险，由用人单位缴纳工伤保险费，职工不缴纳工伤保险费",
+      "expected": [
+        "否定|义务豁免",
+        "缴纳"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "injury:17",
+      "locator": "《工伤保险条例》第十七条第一款",
+      "start": 0,
+      "text": "职工发生事故伤害或者按照职业病防治法规定被诊断、鉴定为职业病，所在单位应当自事故伤害发生之日或者被诊断、鉴定为职业病之日起30日内，向统筹地区社会保险行政部门提出工伤认定申请",
+      "expected": [
+        "义务",
+        "提出工伤认定申请"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "injury:17",
+      "locator": "《工伤保险条例》第十七条第二款",
+      "start": 120,
+      "text": "用人单位未按前款规定提出工伤认定申请的，工伤职工或者其近亲属、工会组织在事故伤害发生之日或者被诊断、鉴定为职业病之日起1年内，可以直接向用人单位所在地统筹地区社会保险行政部门提出工伤认定申请",
+      "expected": [
+        "许可",
+        "提出工伤认定申请"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "labor:44",
+      "locator": "《中华人民共和国劳动法》第四十四条第一项",
+      "start": 43,
+      "text": "（一）安排劳动者延长工作时间的，支付不低于工资的百分之一百五十的工资报酬",
+      "expected": [
+        "义务",
+        "支付"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "labor:44",
+      "locator": "《中华人民共和国劳动法》第四十四条第二项",
+      "start": 81,
+      "text": "（二）休息日安排劳动者工作又不能安排补休的，支付不低于工资的百分之二百的工资报酬",
+      "expected": [
+        "义务",
+        "支付"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "labor:44",
+      "locator": "《中华人民共和国劳动法》第四十四条第三项",
+      "start": 123,
+      "text": "（三）法定休假日安排劳动者工作的，支付不低于工资的百分之三百的工资报酬",
+      "expected": [
+        "义务",
+        "支付"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "leave:3",
+      "locator": "《职工带薪年休假条例》第三条第一款",
+      "start": 0,
+      "text": "职工累计工作已满1年不满10年的，年休假5天",
+      "expected": [
+        "权利",
+        "年休假"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "leave:3",
+      "locator": "《职工带薪年休假条例》第三条第一款",
+      "start": 23,
+      "text": "已满10年不满20年的，年休假10天",
+      "expected": [
+        "权利",
+        "年休假"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "leave:3",
+      "locator": "《职工带薪年休假条例》第三条第一款",
+      "start": 42,
+      "text": "已满20年的，年休假15天",
+      "expected": [
+        "权利",
+        "年休假"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "arb:16",
+      "locator": "《中华人民共和国劳动争议调解仲裁法》第十六条",
+      "start": 75,
+      "text": "人民法院应当依法发出支付令",
+      "expected": [
+        "义务",
+        "发出"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "child:2",
+      "locator": "《禁止使用童工规定》第二条第二款",
+      "start": 83,
+      "text": "禁止任何单位或者个人为不满16周岁的未成年人介绍就业",
+      "expected": [
+        "禁止",
+        "介绍"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "disability:4",
+      "locator": "《残疾人就业条例》第四条第一款",
+      "start": 51,
+      "text": "禁止在就业中歧视残疾人",
+      "expected": [
+        "禁止",
+        "歧视"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "fee:4",
+      "locator": "《社会保险费征缴暂行条例》第四条第一款",
+      "start": 0,
+      "text": "缴费单位、缴费个人应当按时足额缴纳社会保险费",
+      "expected": [
+        "义务",
+        "缴纳"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "holidays:6",
+      "locator": "《全国年节及纪念日放假办法》第六条",
+      "start": 0,
+      "text": "全体公民放假的假日，如果适逢周六、周日，应当在工作日补假",
+      "expected": [
+        "义务",
+        "补假"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "hours:6",
+      "locator": "《国务院关于职工工作时间的规定》第六条",
+      "start": 0,
+      "text": "任何单位和个人不得擅自延长职工工作时间",
+      "expected": [
+        "禁止",
+        "延长"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "housing:28",
+      "locator": "《住房公积金管理条例》第二十八条第二款",
+      "start": 64,
+      "text": "住房公积金管理中心不得向他人提供担保",
+      "expected": [
+        "禁止",
+        "提供"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "hr:33",
+      "locator": "《人力资源市场暂行条例》第三十三条",
+      "start": 57,
+      "text": "服务台账应当保存2年以上",
+      "expected": [
+        "义务",
+        "保存"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "implementation:30",
+      "locator": "《中华人民共和国劳动合同法实施条例》第三十条",
+      "start": 0,
+      "text": "劳务派遣单位不得以非全日制用工形式招用被派遣劳动者",
+      "expected": [
+        "禁止",
+        "招用"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "inspection:9",
+      "locator": "《劳动保障监察条例》第九条第三款",
+      "start": 80,
+      "text": "劳动保障行政部门应当为举报人保密",
+      "expected": [
+        "义务",
+        "保密"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "job:29",
+      "locator": "《中华人民共和国就业促进法》第二十九条第三款",
+      "start": 45,
+      "text": "用人单位招用人员，不得歧视残疾人",
+      "expected": [
+        "禁止",
+        "歧视"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "maternity:9",
+      "locator": "《女职工劳动保护特别规定》第九条第一款",
+      "start": 0,
+      "text": "对哺乳未满1周岁婴儿的女职工，用人单位不得延长劳动时间或者安排夜班劳动",
+      "expected": [
+        "禁止",
+        "延长"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "occupation:4",
+      "locator": "《中华人民共和国职业病防治法》第四条第一款",
+      "start": 0,
+      "text": "劳动者依法享有职业卫生保护的权利",
+      "expected": [
+        "权利",
+        "享有"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "pension:25",
+      "locator": "《社会保险经办条例》第二十五条",
+      "start": 0,
+      "text": "个人出现国家规定的停止享受社会保险待遇的情形，用人单位、待遇享受人员或者其亲属应当自相关情形发生之日起20个工作日内告知社会保险经办机构",
+      "expected": [
+        "义务",
+        "告知"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "relief:36",
+      "locator": "《使用有毒物品作业场所劳动保护条例》第三十六条第一款",
+      "start": 0,
+      "text": "用人单位应当建立职业健康监护档案",
+      "expected": [
+        "义务",
+        "建立"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "safety:51",
+      "locator": "《中华人民共和国安全生产法》第五十一条第一款",
+      "start": 0,
+      "text": "生产经营单位必须依法参加工伤保险，为从业人员缴纳保险费",
+      "expected": [
+        "义务",
+        "参加"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "spc1:25",
+      "locator": "《最高人民法院关于审理劳动争议案件适用法律问题的解释（一）》第二十五条第二款",
+      "start": 108,
+      "text": "仲裁裁决被撤销的，人民法院应当裁定终结执行",
+      "expected": [
+        "义务",
+        "裁定"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "spc2:18",
+      "locator": "《最高人民法院关于审理劳动争议案件适用法律问题的解释（二）》第十八条第一款",
+      "start": 0,
+      "text": "用人单位违法解除、终止可以继续履行的劳动合同，劳动者请求用人单位支付违法解除、终止决定作出后至劳动合同继续履行前一日工资的，用人单位应当按照劳动者提供正常劳动时的工资标准向劳动者支付上述期间的工资",
+      "expected": [
+        "义务",
+        "支付"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "spc3:9",
+      "locator": "《最高人民法院关于审理工伤保险行政案件若干问题的规定》第九条第二款",
+      "start": 114,
+      "text": "社会保险行政部门无过错的，人民法院可以驳回原告诉讼请求",
+      "expected": [
+        "许可",
+        "驳回"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "spc4:6",
+      "locator": "《最高人民法院关于审理拒不支付劳动报酬刑事案件适用法律若干问题的解释》第六条第一款",
+      "start": 118,
+      "text": "在一审宣判前支付劳动者的劳动报酬，并依法承担相应赔偿责任的，可以从轻处罚",
+      "expected": [
+        "许可",
+        "从轻处罚|处罚"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "unemployment:14",
+      "locator": "《失业保险条例》第十四条第一款",
+      "start": 0,
+      "text": "具备下列条件的失业人员，可以领取失业保险金：",
+      "expected": [
+        "许可",
+        "领取"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "union:13",
+      "locator": "《中华人民共和国工会法》第十三条第一款",
+      "start": 0,
+      "text": "任何组织和个人不得随意撤销、合并工会组织",
+      "expected": [
+        "禁止",
+        "合并"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "wages:24",
+      "locator": "《保障农民工工资支付条例》第二十四条第一款",
+      "start": 0,
+      "text": "建设单位应当向施工单位提供工程款支付担保",
+      "expected": [
+        "义务",
+        "提供"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    },
+    {
+      "source": "women:58",
+      "locator": "《中华人民共和国妇女权益保障法》第五十八条第一款",
+      "start": 0,
+      "text": "妇女享有与男子平等的继承权",
+      "expected": [
+        "权利",
+        "享有"
+      ],
+      "status": "matched",
+      "missing": [],
+      "conflicts": [],
+      "observed": []
+    }
+  ],
+  "snapshot": "9e52a7f5ce5f5e28a2bf4fead408b40c949350326e14beefcb36aeb14e448710",
+  "priority": {
+    "matched": 15
+  }
+}

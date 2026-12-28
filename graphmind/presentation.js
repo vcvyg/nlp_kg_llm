@@ -21,7 +21,7 @@ function clear(id){
   return n
 }
 function select(page){
-  for(const key of ['Case','Map','Stats']){
+  for(const key of ['Case','Map','Stats','Norm']){
     el(key.toLowerCase()+'Page').hidden=key!==page
     el('show'+key).setAttribute('aria-pressed',String(page===key))
   }
@@ -529,7 +529,10 @@ function evidencePanel(box,n,focus){
   const chars=Array.from(body), paths=data.paths
   const area=add(box,'section','','mined')
   const head=add(area,'div','','row')
-  add(head,'h3','5W1H · 原文抽取')
+  const events=n.evidence.events
+  if(events.length)button(area,'查看本条的 '+events.length+' 个规范事件',()=>openNorm(n.name))
+  else add(area,'small','本条暂未形成规范事件，仅可核对词语和原文。')
+  add(head,'h3','5W1H · 原文词语')
   add(head,'span','规则候选 · 待核对','tag gold')
   const nav=add(area,'div','','tools')
   const detail=add(area,'div')
@@ -537,7 +540,7 @@ function evidencePanel(box,n,focus){
     nav.replaceChildren()
     detail.replaceChildren()
     if(parts.length>1)parts.forEach((part,i)=>button(nav,'句段 '+(i+1),()=>show(i),i===pos))
-    const [start,end,suffix,parent,hits,links]=parts[pos]
+    const [start,end,suffix,parent,hits]=parts[pos]
     add(detail,'small',locator+suffix+' · 字符 '+start+'–'+end)
     if(parent!==null){
       const lead=parts.find(p=>p[0]===parent)
@@ -555,13 +558,6 @@ function evidencePanel(box,n,focus){
       quote.append(text.slice(b).join(''))
     }
     highlight(null)
-    for(const [a,p,b] of links){
-      const line=add(detail,'div','','pair')
-      const endPoint=i=>button(line,value(i),()=>highlight(i))
-      endPoint(a)
-      add(line,'small',p+' →')
-      endPoint(b)
-    }
     const types=add(detail,'div','','tools')
     const bucket=add(detail,'div')
     function selectType(dim){
@@ -618,13 +614,7 @@ function overview(){
   const canvas=el('diagram').querySelector('canvas')
   canvas.style.width='min(100%,69vh)'
   canvas.style.margin='auto'
-  const example=part=>new Set(part[5].map(link=>link[1])).size>=3
-  const sample=graph.nodes.findIndex(n=>n.evidence&&example(n.evidence.parts[0])&&n.evidence.parts[0][5].length===3)
-  if(sample>=0)button(el('mapControls'),'查看 5W1H 示例 · '+graph.nodes[sample].name,()=>{
-    const n=graph.nodes[sample]
-    el('term').value=n.name
-    explore(sample)
-  })
+  button(el('mapControls'),'按角色和行为查看规范事件',()=>openNorm(''))
   function search(offset=0){
     const term=el('term').value.trim()
     const box=clear('mapResults')

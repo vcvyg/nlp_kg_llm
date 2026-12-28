@@ -13,12 +13,14 @@ from .domains import (
     ENRICHERS,
     INTENT_REPORTS,
     LOADERS,
+    ONTOLOGIES,
     PROMPTS,
     RETRIEVERS,
     TAXONOMIES,
 )
 from .enrichment import compact, enrich
 from .knowledge import build
+from .ontology import model as model_events
 from .query import Index
 from .session import respond
 
@@ -78,11 +80,15 @@ def render(
     graph = index.topology()
     # Keep unreviewed evidence separate from dialogue and the base topology.
     adapter = ENRICHERS.get(snapshot.domain)
-    mined = (
-        compact(tuple(enrich(snapshot, adapter, TAXONOMIES[snapshot.domain])))
-        if adapter
-        else {"paths": [], "fragments": {}}
+    rows = (
+        tuple(enrich(snapshot, adapter, TAXONOMIES[snapshot.domain])) if adapter else ()
     )
+    mined = compact(rows)
+    by_source = {}
+    ontology = ONTOLOGIES.get(snapshot.domain)
+    if ontology:
+        for event in model_events(rows, ontology):
+            by_source.setdefault(event.source, []).append(asdict(event))
     for node in graph["nodes"]:
         original = index.nodes[node.pop("id")]
         if parts := mined["fragments"].get(original.id):
@@ -90,6 +96,9 @@ def render(
                 "body": original.description,
                 "locator": original.sources[0].locator,
                 "parts": parts,
+                "events": by_source.get(original.id, []),
+                "version": original.sources[0].version,
+                "url": original.sources[0].document,
             }
         if original.aliases:
             node["aliases"] = original.aliases
@@ -108,13 +117,14 @@ def render(
         "cloud": cloud if live else None,
         "graph": graph,
         "paths": mined["paths"],
+        "eventExamples": getattr(demo, "EVENT_EXAMPLES", ()),
         "version": snapshot.version,
         "counts": Counter(n.kind for n in snapshot.nodes),
         "prompts": PROMPTS[demo.DOMAIN](index) if live else {},
         "reports": results(index, ROOT.parent / "evaluation"),
     }
     template = (ROOT / "presentation.html").read_text(encoding="utf-8")
-    for filename in ("completion.js", "graph.js", "presentation.js"):
+    for filename in ("completion.js", "graph.js", "presentation.js", "event_view.js"):
         template = template.replace(
             "/* " + filename + " */", (ROOT / filename).read_text(encoding="utf-8")
         )

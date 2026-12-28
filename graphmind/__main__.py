@@ -7,7 +7,15 @@ from pathlib import Path
 
 from .cloud import PROVIDERS
 from .dialogue import Conversation
-from .domains import ENRICHERS, LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES, TAXONOMIES
+from .domains import (
+    ENRICHERS,
+    LOADERS,
+    ONTOLOGIES,
+    POLICIES,
+    RETRIEVERS,
+    RULE_POLICIES,
+    TAXONOMIES,
+)
 from .enrichment import enrich, summary
 from .enrichment import export as export_candidates
 from .knowledge import build
@@ -54,6 +62,20 @@ def main():
     retrieve.add_argument("--domain", choices=RETRIEVERS, default="labor_rights")
     retrieve.add_argument(
         "--mode", choices=("graph", "vector", "hybrid", "balanced"), default="hybrid"
+    )
+    events = commands.add_parser(
+        "events", help="按事件、规范类型和参与角色查询或导出候选图谱"
+    )
+    events.add_argument("--domain", choices=ONTOLOGIES, default="labor_rights")
+    events.add_argument("--ontology", action="store_true")
+    events.add_argument("--mode")
+    events.add_argument("--action")
+    events.add_argument("--predicate", action="append", default=[])
+    events.add_argument("--value")
+    events.add_argument("--dimension", choices=DIMENSIONS)
+    events.add_argument("--limit", type=int, default=3)
+    events.add_argument(
+        "--output", type=Path, help="导出全量图谱，过滤条件仅影响查询示例"
     )
     extract = commands.add_parser(
         "extract", help="提取待复核的分类关系，按来源统计覆盖"
@@ -126,6 +148,43 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
+    if args.command == "events":
+        from .event_graph import export, graph
+        from .ontology import model, select
+
+        schema = ONTOLOGIES[args.domain]
+        if args.ontology:
+            print(json.dumps(schema.catalog(), ensure_ascii=False, indent=2))
+            return
+        if (
+            args.limit < 1
+            or (args.mode and args.mode not in schema.modes)
+            or not set(args.predicate) <= schema.predicates.keys()
+        ):
+            parser.error("请按 --ontology 选择类型，示例数量须为正数")
+        rows = tuple(enrich(snapshot, ENRICHERS[args.domain], TAXONOMIES[args.domain]))
+        events = model(rows, schema)
+        matches = list(
+            select(
+                events,
+                mode=args.mode,
+                action=args.action,
+                predicates=args.predicate,
+                target=args.value,
+                path=(args.dimension,) if args.dimension else (),
+            )
+        )
+        result = {
+            "total": len(events),
+            "matches": len(matches),
+            "examples": [asdict(e) for e in matches[: args.limit]],
+        }
+        if args.output:
+            data = graph(snapshot, rows, schema)
+            result["directory"] = str(export(data, snapshot, args.output))
+            result["stats"] = data["stats"]
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
     if args.command == "extract":
         rows = tuple(enrich(snapshot, ENRICHERS[args.domain], TAXONOMIES[args.domain]))
         report = (
