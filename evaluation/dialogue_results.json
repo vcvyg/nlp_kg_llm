@@ -1,0 +1,900 @@
+{
+  "snapshot": "9e52a7f5ce5f5e28a2bf4fead408b40c949350326e14beefcb36aeb14e448710",
+  "scope": "人工构造的多轮回归场景。通过数仅说明这些用例的断言覆盖，不代表真实咨询准确率。更正轮按预先标注的 changed 非空计，包括已知与未知之间的变更。",
+  "suite_sha256": "45296b7269eb88aa4d20d8cbe0301c0a5dae7e18340ef78eebed4397a0282f0b",
+  "summary": {
+    "conversations": 14,
+    "turns": 53,
+    "passed": 53,
+    "corrections": 13,
+    "correction_passed": 13
+  },
+  "cases": [
+    {
+      "id": "contract-retract",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "signed",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": false
+          },
+          "changed": [],
+          "support": [
+            "contract:10"
+          ],
+          "quotes": {
+            "contract:10": "已建立劳动关系，未同时订立书面劳动合同的，应当自用工之日起一个月内订立书面劳动合同。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": true,
+            "received": false
+          },
+          "changed": [
+            "signed"
+          ],
+          "support": [
+            "contract:16"
+          ],
+          "quotes": {
+            "contract:16": "劳动合同文本由用人单位和劳动者各执一份。"
+          },
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": true,
+            "received": true
+          },
+          "changed": [
+            "received"
+          ],
+          "support": [
+            "contract:16"
+          ],
+          "quotes": {
+            "contract:16": "劳动合同文本由用人单位和劳动者各执一份。"
+          },
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "contract-short-reply",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "signed",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "clarify",
+          "pending": "received",
+          "facts": {
+            "signed": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": true,
+            "received": false
+          },
+          "changed": [],
+          "support": [
+            "contract:16"
+          ],
+          "quotes": {
+            "contract:16": "劳动合同文本由用人单位和劳动者各执一份。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": true,
+            "received": true
+          },
+          "changed": [
+            "received"
+          ],
+          "support": [
+            "contract:16"
+          ],
+          "quotes": {
+            "contract:16": "劳动合同文本由用人单位和劳动者各执一份。"
+          },
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 5,
+          "status": "conflict",
+          "pending": null,
+          "facts": {
+            "signed": true,
+            "received": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "contract-rental",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": false
+          },
+          "changed": [],
+          "support": [
+            "contract:10"
+          ],
+          "quotes": {
+            "contract:10": "已建立劳动关系，未同时订立书面劳动合同的，应当自用工之日起一个月内订立书面劳动合同。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "out_of_scope",
+          "pending": null,
+          "facts": {
+            "signed": false
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "overtime-clauses",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "day_type",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "clarify",
+          "pending": "compensatory",
+          "facts": {
+            "day_type": "rest_day"
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "rest_day",
+            "compensatory": false
+          },
+          "changed": [],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（二）休息日安排劳动者工作又不能安排补休的，支付不低于工资的百分之二百的工资报酬"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "holiday"
+          },
+          "changed": [
+            "day_type"
+          ],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（三）法定休假日安排劳动者工作的，支付不低于工资的百分之三百的工资报酬"
+          },
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 5,
+          "status": "clarify",
+          "pending": "compensatory",
+          "facts": {
+            "day_type": "rest_day"
+          },
+          "changed": [
+            "day_type"
+          ],
+          "support": [],
+          "quotes": {},
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 6,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "rest_day",
+            "compensatory": true
+          },
+          "changed": [],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（二）休息日安排劳动者工作又不能安排补休的，支付不低于工资的百分之二百的工资报酬"
+          },
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "overtime-unknown",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "day_type",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "uncertain",
+          "pending": null,
+          "facts": {
+            "day_type": null
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "workday"
+          },
+          "changed": [
+            "day_type"
+          ],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（一）安排劳动者延长工作时间的，支付不低于工资的百分之一百五十的工资报酬"
+          },
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "overtime-exclusion",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "workday"
+          },
+          "changed": [],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（一）安排劳动者延长工作时间的，支付不低于工资的百分之一百五十的工资报酬"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "out_of_scope",
+          "pending": null,
+          "facts": {
+            "day_type": "workday"
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "leave-bands",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "continuous",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "clarify",
+          "pending": "tenure",
+          "facts": {
+            "continuous": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "continuous": true,
+            "tenure": "under10"
+          },
+          "changed": [],
+          "support": [
+            "leave:2",
+            "leave:3",
+            "leave:4"
+          ],
+          "quotes": {
+            "leave:3": "职工累计工作已满1年不满10年的，年休假5天"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "continuous": true,
+            "tenure": "under20"
+          },
+          "changed": [
+            "tenure"
+          ],
+          "support": [
+            "leave:2",
+            "leave:3",
+            "leave:4"
+          ],
+          "quotes": {
+            "leave:3": "已满10年不满20年的，年休假10天"
+          },
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 5,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "continuous": true,
+            "tenure": "over20"
+          },
+          "changed": [
+            "tenure"
+          ],
+          "support": [
+            "leave:2",
+            "leave:3",
+            "leave:4"
+          ],
+          "quotes": {
+            "leave:3": "已满20年的，年休假15天"
+          },
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "leave-conflict",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "tenure",
+          "facts": {
+            "continuous": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "conflict",
+          "pending": null,
+          "facts": {
+            "continuous": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "continuous": true,
+            "tenure": "under20"
+          },
+          "changed": [],
+          "support": [
+            "leave:2",
+            "leave:3",
+            "leave:4"
+          ],
+          "quotes": {
+            "leave:3": "已满10年不满20年的，年休假10天"
+          },
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "leave-reopen",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "continuous",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "continuous": false
+          },
+          "changed": [],
+          "support": [
+            "leave:2"
+          ],
+          "quotes": {
+            "leave:2": "连续工作1年以上的，享受带薪年休假"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "clarify",
+          "pending": "tenure",
+          "facts": {
+            "continuous": true
+          },
+          "changed": [
+            "continuous"
+          ],
+          "support": [],
+          "quotes": {},
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "injury-deadline",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "applicant",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "clarify",
+          "pending": "injury_type",
+          "facts": {
+            "applicant": "worker"
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "applicant": "worker",
+            "injury_type": "accident"
+          },
+          "changed": [],
+          "support": [
+            "injury:17",
+            "spc3:7"
+          ],
+          "quotes": {
+            "injury:17": "用人单位未按前款规定提出工伤认定申请的，工伤职工或者其近亲属、工会组织在事故伤害发生之日或者被诊断、鉴定为职业病之日起1年内，可以直接向用人单位所在地统筹地区社会保险行政部门提出工伤认定申请。",
+            "spc3:7": "由于不属于职工或者其近亲属自身原因超过工伤认定申请期限的，被耽误的时间不计算在工伤认定申请期限内。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "applicant": "employer",
+            "injury_type": "accident"
+          },
+          "changed": [
+            "applicant"
+          ],
+          "support": [
+            "injury:17"
+          ],
+          "quotes": {
+            "injury:17": "职工发生事故伤害或者按照职业病防治法规定被诊断、鉴定为职业病，所在单位应当自事故伤害发生之日或者被诊断、鉴定为职业病之日起30日内，向统筹地区社会保险行政部门提出工伤认定申请。遇有特殊情况，经报社会保险行政部门同意，申请时限可以适当延长。"
+          },
+          "correction": true,
+          "failed_checks": []
+        },
+        {
+          "turn": 5,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "applicant": "employer",
+            "injury_type": "occupational"
+          },
+          "changed": [
+            "injury_type"
+          ],
+          "support": [
+            "injury:17"
+          ],
+          "quotes": {
+            "injury:17": "职工发生事故伤害或者按照职业病防治法规定被诊断、鉴定为职业病，所在单位应当自事故伤害发生之日或者被诊断、鉴定为职业病之日起30日内，向统筹地区社会保险行政部门提出工伤认定申请。遇有特殊情况，经报社会保险行政部门同意，申请时限可以适当延长。"
+          },
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "injury-relative-union",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "applicant",
+          "facts": {
+            "injury_type": "occupational"
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "injury_type": "occupational",
+            "applicant": "relative"
+          },
+          "changed": [],
+          "support": [
+            "injury:17",
+            "spc3:7"
+          ],
+          "quotes": {
+            "injury:17": "用人单位未按前款规定提出工伤认定申请的，工伤职工或者其近亲属、工会组织在事故伤害发生之日或者被诊断、鉴定为职业病之日起1年内，可以直接向用人单位所在地统筹地区社会保险行政部门提出工伤认定申请。",
+            "spc3:7": "由于不属于职工或者其近亲属自身原因超过工伤认定申请期限的，被耽误的时间不计算在工伤认定申请期限内。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "injury_type": "occupational",
+            "applicant": "union"
+          },
+          "changed": [
+            "applicant"
+          ],
+          "support": [
+            "injury:17"
+          ],
+          "quotes": {
+            "injury:17": "用人单位未按前款规定提出工伤认定申请的，工伤职工或者其近亲属、工会组织在事故伤害发生之日或者被诊断、鉴定为职业病之日起1年内，可以直接向用人单位所在地统筹地区社会保险行政部门提出工伤认定申请。"
+          },
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "injury-uncertainty",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "injury_type": "accident",
+            "applicant": "employer"
+          },
+          "changed": [],
+          "support": [
+            "injury:17"
+          ],
+          "quotes": {
+            "injury:17": "职工发生事故伤害或者按照职业病防治法规定被诊断、鉴定为职业病，所在单位应当自事故伤害发生之日或者被诊断、鉴定为职业病之日起30日内，向统筹地区社会保险行政部门提出工伤认定申请。遇有特殊情况，经报社会保险行政部门同意，申请时限可以适当延长。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "conflict",
+          "pending": null,
+          "facts": {
+            "injury_type": "accident",
+            "applicant": "employer"
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "uncertain",
+          "pending": null,
+          "facts": {
+            "injury_type": null,
+            "applicant": "employer"
+          },
+          "changed": [
+            "injury_type"
+          ],
+          "support": [],
+          "quotes": {},
+          "correction": true,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "switch-topics",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "signed": false
+          },
+          "changed": [],
+          "support": [
+            "contract:10"
+          ],
+          "quotes": {
+            "contract:10": "已建立劳动关系，未同时订立书面劳动合同的，应当自用工之日起一个月内订立书面劳动合同。"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "clarify",
+          "pending": "day_type",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "references",
+          "pending": null,
+          "facts": {
+            "day_type": "holiday"
+          },
+          "changed": [],
+          "support": [
+            "labor:44"
+          ],
+          "quotes": {
+            "labor:44": "（三）法定休假日安排劳动者工作的，支付不低于工资的百分之三百的工资报酬"
+          },
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 4,
+          "status": "clarify",
+          "pending": "continuous",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 5,
+          "status": "clarify",
+          "pending": "applicant",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 6,
+          "status": "clarify",
+          "pending": "received",
+          "facts": {
+            "signed": true
+          },
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    },
+    {
+      "id": "different-employer",
+      "turns": [
+        {
+          "turn": 1,
+          "status": "clarify",
+          "pending": "signed",
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 2,
+          "status": "out_of_scope",
+          "pending": null,
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        },
+        {
+          "turn": 3,
+          "status": "out_of_scope",
+          "pending": null,
+          "facts": {},
+          "changed": [],
+          "support": [],
+          "quotes": {},
+          "correction": false,
+          "failed_checks": []
+        }
+      ]
+    }
+  ]
+}

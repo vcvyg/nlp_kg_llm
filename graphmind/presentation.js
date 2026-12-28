@@ -1,0 +1,404 @@
+'use strict'
+const el=id=>document.getElementById(id)
+const data=JSON.parse(el('data').textContent)
+function add(parent,tag,text='',cls=''){
+  const n=document.createElement(tag)
+  n.className=cls
+  n.textContent=text
+  parent.append(n)
+  return n
+}
+function button(parent,text,fn,pressed,cls=''){
+  const b=add(parent,'button',text,cls)
+  b.type='button'
+  b.onclick=fn
+  if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed))
+  return b
+}
+function clear(id){
+  const n=el(id)
+  n.replaceChildren()
+  return n
+}
+function select(page){
+  for(const key of ['Case','Map','Stats']){
+    el(key.toLowerCase()+'Page').hidden=key!==page
+    el('show'+key).setAttribute('aria-pressed',String(page===key))
+  }
+  el('help').textContent=page==='Case'&&!custom?'案例回放　·　← → 切换步骤　·　条文节点可点选':'资料用于研究演示，不能据此判定个案'
+  if(page==='Map'&&!el('diagram').children.length)overview()
+  if(page==='Stats')scores('holdout')
+  if(page==='Case')drawLines()
+}
+el('showCase').onclick=()=>select('Case')
+el('showMap').onclick=()=>select('Map')
+el('showStats').onclick=()=>select('Stats')
+el('full').hidden=!document.fullscreenEnabled
+el('full').onclick=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  }catch{el('full').hidden=true}
+}
+document.onfullscreenchange=()=>{el('full').textContent=document.fullscreenElement?'退出全屏':'全屏'}
+el('product').textContent=data.title+' · 开题演示'
+el('mode').textContent=data.live?'本机运行':'离线回放'
+el('back').hidden=!data.workbench
+el('source').textContent=data.counts.Law+' 份文件 · '+data.counts.Article.toLocaleString('en-US')+' 条正文 · 快照 '+data.version.slice(0,10)
+el('closeDoc').onclick=()=>el('original').close()
+
+let caseId=0,step=0,custom=false,historyRows=[],requestId=0,connecting=[],busy=false
+const draft=new DraftCompletion(el('draft'))
+draft.catalog=data.prompts.dialogue||[]
+draft.patterns=data.prompts.patterns||[]
+const states={clarify:'待确认',references:'有直接依据',recorded:'仅记录事件',out_of_scope:'超出场景',uncertain:'信息不足',conflict:'说法冲突',missing_evidence:'依据不足'}
+function reset(index){
+  ++requestId
+  busy=false
+  custom=index<0
+  caseId=index
+  step=0
+  historyRows=[]
+  el('title').textContent=custom?'说说你遇到的事':data.cases[index].title
+  const tabs=clear('cases')
+  data.cases.forEach((v,i)=>button(tabs,v.name,()=>reset(i),index===i))
+  if(data.live)button(tabs,'自由提问',()=>reset(-1),custom)
+  el('guide').hidden=custom
+  el('entry').hidden=!custom
+  el('tip').hidden=true
+  el('draft').value=''
+  draft.hide()
+  render()
+}
+function move(next){
+  if(custom||next<0||next>=data.cases[caseId].rows.length)return
+  step=next
+  render()
+}
+el('reset').onclick=()=>reset(caseId)
+el('prev').onclick=()=>move(step-1)
+document.addEventListener('keydown',e=>{
+  if(el('casePage').hidden||custom||el('original').open||e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault()
+    move(step+(e.key==='ArrowLeft'?-1:1))
+  }
+})
+function render(){
+  const plan=custom?[]:data.cases[caseId].rows
+  const rows=custom?historyRows:plan.slice(0,step+1)
+  const row=rows.at(-1),previous=rows.at(-2)
+  const thread=clear('conversation')
+  let earlier
+  if(rows.length>2){
+    earlier=add(thread,'details')
+    add(earlier,'summary','展开之前的 '+(rows.length-2)+' 轮对话','earlier')
+  }
+  rows.forEach((r,i)=>{
+    const parent=i<rows.length-2?earlier:thread
+    add(parent,'div',r.question,'bubble mine')
+    add(parent,'div',r.current.message,'bubble')
+  })
+  el('progress').textContent=custom?rows.length+' / 8 轮':'第 '+rows.length+' / '+plan.length+' 步'
+  if(!custom){
+    const bar=clear('steps')
+    plan.forEach((r,i)=>button(bar,r.label,()=>move(i),i===step))
+    el('prev').disabled=step===0
+    const next=plan[step+1]
+    el('advance').textContent=next?next.question+'　→':'下个案例　→'
+    el('advance').onclick=()=>next?move(step+1):reset((caseId+1)%data.cases.length)
+  }else{
+    const controls=clear('answers')
+    draft.context=row?.choices||[]
+    const limit=rows.length>=8
+    el('draft').disabled=el('send').querySelector('button').disabled=limit||busy
+    if(!limit&&!busy){
+      const choices=row?row.choices:data.cases.map(c=>c.rows[0].question)
+      for(const value of choices)button(controls,value,()=>{
+        el('draft').value=value
+        el('draft').focus()
+        draft.hide()
+      })
+    }
+    if(limit)add(controls,'small','已到 8 轮，可重新开始。')
+    if(!row)add(thread,'div','可以从合同、加班、年假或工伤申请聊起。请用虚构情境，避免输入个人信息。','bubble')
+  }
+  inspect(row,previous)
+  thread.scrollTop=thread.scrollHeight
+}
+
+function explain(text){
+  el('tip').hidden=false
+  el('tip').textContent=text
+}
+async function ask(messages,proposal=false){
+  if(busy)return
+  const ticket=++requestId
+  busy=true
+  draft.hide()
+  el('tip').hidden=true
+  render()
+  try{
+    const response=await fetch(proposal?'/api/rephrase':'/api/dialogue',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({domain:data.domain,messages})
+    })
+    if(!response.ok)throw Error()
+    const result=await response.json()
+    if(ticket!==requestId)return
+    if(proposal){
+      if(result.proposal){
+        explain('本机模型建议了一个新问题。确认后会从空白会话开始。')
+        button(el('tip'),'另起一轮问“'+result.proposal+'”',()=>{
+          reset(-1)
+          ask([result.proposal])
+        })
+      }else explain('本机模型未返回有效建议，原对话已保留。')
+    }else{
+      historyRows.push({...result,question:messages.at(-1)})
+      el('draft').value=''
+      if(data.model&&result.current.status==='out_of_scope'){
+        explain('可将刚发送的这一句交给本机模型 '+data.model+' 选择问法。')
+        button(el('tip'),'试试改写',()=>ask(messages,true))
+      }
+    }
+  }catch{
+    if(ticket===requestId)explain('请求未完成。请检查本机服务，或切回案例推演。')
+  }finally{
+    if(ticket===requestId){busy=false;render()}
+  }
+}
+el('send').onsubmit=e=>{
+  e.preventDefault()
+  const text=el('draft').value.trim()
+  if(custom&&text&&!draft.composing)ask([...historyRows.map(r=>r.question),text])
+}
+
+function display(row,value){
+  return value==null?'未确认':typeof value==='boolean'?(value?'是':'否'):row.values[value]||String(value)
+}
+function inspect(row,prev){
+  const t=row?.current
+  const facts=clear('facts'), detail=clear('detail'), panel=clear('inspect'), tabs=clear('views')
+  connecting=[]
+  el('status').textContent=states[t?.status]||'等待输入'
+  if(!t){
+    add(panel,'h3','发送后查看本轮事件与依据')
+    add(panel,'p','只有确认的条件会参与条文筛选。缺少关键信息时先追问。','note')
+    add(panel,'p',data.model?'可选口语改写 · '+data.model:'当前使用规则抽取和图谱核验，未启用大模型。','note')
+    return
+  }
+  if(['references','clarify','uncertain'].includes(t.status)){
+    for(const [key,label] of Object.entries(row.labels)){
+      if(!(key in t.facts)&&row.pending!==key)continue
+      const changed=t.changed.includes(key)
+      const line=add(facts,'span',label,changed?'changed':'')
+      if(changed&&prev)add(line,'del',' '+display(prev,prev.current.facts[key]))
+      add(line,'b',display(row,t.facts[key]))
+    }
+  }
+  const lost=t.situation.superseded.filter(e=>prev?.current.situation.events.some(p=>p.id===e.id))
+  const expired=lost.filter(e=>!t.situation.events.some(next=>next.replaces===e.id))
+  if(expired.length)add(facts,'span','已撤回 · '+expired.map(e=>e.source.text).join('、'),'changed')
+  const events=t.situation.events
+  function focus(showEvidence){
+    tabs.replaceChildren()
+    detail.replaceChildren()
+    panel.replaceChildren()
+    connecting=[]
+    button(tabs,'5W1H 事件',()=>focus(false),!showEvidence)
+    if(t.support_ids.length)button(tabs,'引用路径',()=>focus(true),showEvidence)
+    if(showEvidence)path(t,prev?.current,panel,detail)
+    else if(events.length)eventView(events,panel,detail)
+    else add(panel,'p',row.pending?'还缺“'+row.labels[row.pending]+'”这一条件。':'这轮没有可用于判断的新事件。','note')
+    if(!t.support_ids.length)add(detail,'p',t.status==='recorded'?'只记录转述内容，暂不认定新的法律事实。':'本轮未引用条文。','note')
+    drawLines()
+  }
+  focus(t.support_ids.length>0)
+}
+
+function diagram(parent){
+  const plot=add(parent,'div','','plot')
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+  svg.setAttribute('aria-hidden','true')
+  plot.append(svg)
+  const wrap=add(plot,'div','','columns')
+  return ['col','col mid','col'].map(cls=>add(wrap,'div','',cls))
+}
+function cell(parent,label,text,cls='',action){
+  const n=action?button(parent,'',action,undefined,'cell '+cls):add(parent,'div','','cell '+cls)
+  add(n,'small',label)
+  add(n,'strong',text)
+  return n
+}
+function drawLines(){
+  const svg=el('inspect').querySelector('svg')
+  if(!svg)return
+  const box=svg.getBoundingClientRect()
+  svg.replaceChildren()
+  for(const [left,right,directed] of connecting){
+    const l=left.getBoundingClientRect(),r=right.getBoundingClientRect()
+    const x=l.right-box.left, y=l.top+l.height/2-box.top
+    const end=r.left-box.left, v=r.top+r.height/2-box.top
+    const path=document.createElementNS(svg.namespaceURI,'path')
+    const m=(x+end)/2
+    path.setAttribute('d','M '+x+' '+y+' C '+m+' '+y+' '+m+' '+v+' '+end+' '+v+(directed?' m -5 -3 l 5 3 -5 3':''))
+    path.setAttribute('stroke',directed?'#468b86':'#75a6a0')
+    path.setAttribute('stroke-width','1.7')
+    path.setAttribute('fill','none')
+    svg.append(path)
+  }
+}
+new ResizeObserver(drawLines).observe(el('inspect'))
+function eventView(events,panel,detail){
+  function choose(ev){
+    panel.replaceChildren()
+    detail.replaceChildren()
+    connecting=[]
+    if(events.length>1){
+      const picker=add(panel,'div','','tools')
+      picker.style.marginBottom='9px'
+      for(const item of events)button(picker,item.what,()=>choose(item),ev.id===item.id)
+    }
+    const [left,mid,right]=diagram(panel)
+    const hub=cell(mid,ev.mode==='reported'?'转述事件':'情境事件',ev.what,'hub')
+    const dims=[
+      ['谁 · Who',ev.who.map(p=>p.mention).join('、')],
+      ['何时 · When',[ev.when.occurred,ev.when.effective&&'涉及'+ev.when.effective,ev.when.duration].filter(Boolean).join(' · ')],
+      ['何地 · Where',ev.where],
+      ['何事 · What',ev.content||ev.source.text],
+      ['为何 · Why',ev.why],['方式 · How',ev.how]
+    ]
+    dims.forEach(([label,value],i)=>{
+      const n=cell(i<3?left:right,label,value||'未提及',value?'':'unknown')
+      if(value)connecting.push(i<3?[n,hub]:[hub,n])
+    })
+    add(detail,'small','第 '+ev.turn+' 轮原话 · '+({affirmed:'肯定',denied:'否定',unknown:'不确定'})[ev.polarity])
+    add(detail,'p',ev.source.text,'quote')
+    drawLines()
+  }
+  choose(events[0])
+}
+function openArticle(node,quote){
+  el('docTitle').textContent=node.name
+  const body=clear('bodyText'), source=node.sources[0], at=quote?node.description.indexOf(quote):-1
+  if(at<0)body.textContent=node.description
+  else{
+    body.append(node.description.slice(0,at))
+    add(body,'mark',quote)
+    body.append(node.description.slice(at+quote.length))
+  }
+  el('version').textContent='资料版本 '+source.version
+  el('link').href=source.document
+  el('original').showModal()
+}
+function path(t,prev,panel,detail){
+  const [left,mid,right]=diagram(panel), map=new Map()
+  const graph=t.evidence_graph
+  const quotes=new Map(t.highlights)
+  const supports=t.support_ids.map(id=>t.evidence.find(n=>n.id===id))
+  const articles=[...supports,...t.evidence.filter(n=>!t.support_ids.includes(n.id))]
+  const articleNodes=new Map()
+  function read(node){
+    detail.replaceChildren()
+    for(const [id,n] of articleNodes)n.classList.toggle('focus',node.id===id)
+    const head=add(detail,'div','','row')
+    add(head,'h3',node.name)
+    button(head,'核对原文 ↗',()=>openArticle(node,quotes.get(node.id)))
+    const old=prev?.highlights?.find(([id])=>id===node.id)
+    if(old&&quotes.has(node.id)&&old[1]!==quotes.get(node.id))add(detail,'p','原引用已替换 · '+old[1],'old')
+    if(prev?.support_ids?.length&&t.changed.length){
+      const retired=prev.evidence.filter(n=>prev.support_ids.includes(n.id)&&!t.support_ids.includes(n.id))
+      if(retired.length)add(detail,'p','已撤下 · '+retired.map(n=>n.name).join('、'),'old')
+    }
+    add(detail,'p',quotes.get(node.id)||(t.support_ids.includes(node.id)?node.description:'关联条文，未作为本轮答复依据。'),'quote')
+    const match=t.ranking?.matches.find(m=>m.node_id===node.id)
+    add(detail,'p','版本 '+node.sources[0].version+(match?'　·　图谱第 '+match.graph_rank+' 位　·　向量'+(match.vector_rank?'第 '+match.vector_rank+' 位':'未命中'):'') ,'note')
+  }
+  for(const node of graph.nodes.filter(n=>n.kind==='Issue'))map.set(node.id,cell(left,'议题',node.name,'hub'))
+  for(const n of articles){
+    const a=cell(mid,t.support_ids.includes(n.id)?'回答依据':'关联条文',Object.fromEntries(n.properties).label||n.name,'article',()=>read(n))
+    articleNodes.set(n.id,a)
+    map.set(n.id,a)
+    const law=graph.nodes.find(other=>other.kind==='Law'&&graph.links.some(e=>e.left===n.id&&e.right===other.id))
+    if(law&&!map.has(law.id))map.set(law.id,cell(right,'所属文件',law.name,'law'))
+  }
+  for(const edge of graph.links){
+    if(map.has(edge.left)&&map.has(edge.right))connecting.push([map.get(edge.left),map.get(edge.right),true])
+  }
+  read(supports[0])
+}
+
+function overview(){
+  const graph=data.graph
+  const labels={REFERENCES:'引用',PART_OF:'属于',IN_CHAPTER:'所在章',MENTIONS:'提及',CITES:'援引',REPEALS_PARA_1:'废止第一款'}
+  const kinds={Issue:'议题',Law:'文件',Chapter:'章节',Article:'条文',Annex:'附录',Actor:'主体',Concept:'概念'}
+  function explore(i,offset=0){
+    const n=graph.nodes[i],box=clear('nodeInfo')
+    clear('mapResults')
+    const targets=[]
+    for(const [left,rel,right] of graph.links){
+      if(i===left)targets.push([right,'→ '+(labels[rel]||rel)])
+      if(i===right)targets.push([left,'← '+(labels[rel]||rel)])
+    }
+    add(box,'h2',n.name)
+    add(box,'small',kinds[n.kind]+' · '+targets.length+' 条直接关系')
+    const list=add(box,'div')
+    list.id='neighbors'
+    for(const [id,link] of targets.slice(offset,offset+6)){
+      button(list,link+'　'+graph.nodes[id].name,()=>explore(id))
+    }
+    const nav=add(box,'div','','tools')
+    if(offset)button(nav,'上一页',()=>explore(i,offset-6))
+    if(offset+6<targets.length)button(nav,'下一页',()=>explore(i,offset+6))
+    if(targets.length>6)add(nav,'small',1+offset/6+' / '+Math.ceil(targets.length/6))
+  }
+  GraphView.prototype.overview.call({explore:({node_id})=>explore(node_id)},{
+    nodes:graph.nodes.map((n,id)=>({...n,id})),links:graph.links
+  })
+  const canvas=el('diagram').querySelector('canvas')
+  canvas.style.width='min(100%,69vh)'
+  canvas.style.margin='auto'
+  el('term').oninput=()=>{
+    const term=el('term').value.trim()
+    const box=clear('mapResults')
+    clear('nodeInfo')
+    const matches=graph.nodes.map((n,i)=>({...n,i})).filter(n=>n.name.includes(term)||n.aliases?.some(s=>s.includes(term)))
+    matches.sort((a,b)=>a.name.length-b.name.length)
+    if(!matches.length)add(box,'p','没有匹配的节点，可试试更短的名称。','note')
+    for(const n of matches.slice(0,7))button(box,n.name+' · '+kinds[n.kind],()=>explore(n.i))
+  }
+  const initial=graph.nodes.findIndex(n=>n.kind==='Issue'&&n.name===data.cases[0].name)
+  if(initial>=0)explore(initial)
+}
+function scores(group){
+  const tabs=clear('suites'),box=clear('compare'),summary=clear('summary')
+  const r=data.reports.ranking?.[group], d=data.reports.dialogue
+  if(r){
+    for(const [key,title] of [['holdout','独立验证集'],['development','开发集']])button(tabs,title,()=>scores(key),key===group)
+    add(box,'h2','目标条文排进前三名了吗？')
+    add(box,'p',r.graph.n+' 道构造问句 · 条形长度表示前三命中比例','note')
+    for(const [key,label] of [['graph','仅图谱'],['vector','仅稀疏向量'],['hybrid','原融合'],['balanced','等权融合']]){
+      const m=r[key],bar=add(box,'div','','bar'),row=add(bar,'div','','row')
+      add(row,'b',label)
+      add(row,'b',Math.round(m.n*m['hits@3'])+' / '+m.n)
+      const track=add(bar,'div','','track')
+      add(track,'div','',key==='balanced'?'winner':'').style.width=m['hits@3']*100+'%'
+      add(bar,'small','首位命中 '+Math.round(m.n*m['hits@1'])+' / '+m.n+'　　 MRR@5　'+m['mrr@5'].toFixed(4))
+    }
+    add(box,'p','前五名中首个目标条文的排名倒数取平均即 MRR@5，未找到按零计。','note')
+  }else add(box,'p','暂无匹配当前图谱版本的检索报告。')
+  add(summary,'h2','多轮问答回归')
+  if(d){
+    const dl=add(summary,'dl')
+    for(const [k,v] of [['构造对话',d.conversations+' 组'],['对话轮次',d.turns+' 轮'],['通过断言',d.passed+' / '+d.turns],['更正轮通过',d.correction_passed+' / '+d.corrections]]){
+      const item=add(dl,'div');add(item,'dt',k);add(item,'dd',v,'stat')
+    }
+    add(summary,'p','检查追问、已确认条件、引用片段和更正后的旧依据清理。更正轮包括从已知改为不确定等情况。','note')
+  }else add(summary,'p','暂无匹配当前图谱版本的对话报告。')
+  add(summary,'hr').style.cssText='border:0;border-top:1px solid var(--line);margin:22px 0'
+  add(summary,'h3','实验边界')
+  add(summary,'p','以上结果来自构造题集，仅反映检索排名和指定断言。尚未衡量真实咨询准确率、幻觉率或大模型增益。','note')
+  add(summary,'p','当前答复由规则和已核对的原文生成。大模型仅可选用于口语问法建议。','note')
+}
+reset(0)
+select('Case')

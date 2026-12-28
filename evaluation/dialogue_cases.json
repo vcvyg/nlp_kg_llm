@@ -1,0 +1,86 @@
+{
+  "description": "人工构造的多轮回归场景。通过数仅说明这些用例的断言覆盖，不代表真实咨询准确率。更正轮按预先标注的 changed 非空计，包括已知与未知之间的变更。",
+  "cases": [
+    {"id": "contract-retract", "turns": [
+      {"text": "我手上没有劳动合同", "status": "clarify", "pending": "signed", "facts": {}},
+      {"text": "我没签合同", "status": "references", "facts": {"signed": false}, "quotes": {"contract:10": "一个月内"}},
+      {"text": "不对，签过，但公司没给我一份", "status": "references", "changed": ["signed"], "facts": {"signed": true, "received": false}, "quotes": {"contract:16": "各执一份"}, "retract": ["contract:10"], "exclude": "一个月内"},
+      {"text": "我拿到了", "status": "references", "changed": ["received"], "facts": {"signed": true, "received": true}, "quotes": {"contract:16": "各执一份"}, "contains": "已经拿到"}
+    ]},
+    {"id": "contract-short-reply", "turns": [
+      {"text": "我没有合同", "status": "clarify", "pending": "signed", "facts": {}},
+      {"text": "签过", "status": "clarify", "pending": "received", "facts": {"signed": true}},
+      {"text": "没有", "status": "references", "facts": {"signed": true, "received": false}, "quotes": {"contract:16": "各执一份"}},
+      {"text": "我签了劳动合同，我拿到了", "status": "references", "changed": ["received"], "facts": {"signed": true, "received": true}, "quotes": {"contract:16": "各执一份"}},
+      {"text": "我没签合同", "status": "conflict", "facts": {"signed": true, "received": true}}
+    ]},
+    {"id": "contract-rental", "turns": [
+      {"text": "我没签劳动合同", "status": "references", "facts": {"signed": false}, "quotes": {"contract:10": "一个月内"}},
+      {"text": "我没签租房合同", "status": "out_of_scope", "facts": {"signed": false}, "exclude": "一个月内"}
+    ]},
+    {"id": "overtime-clauses", "turns": [
+      {"text": "公司让我周六在长沙加班了三小时，加班费怎么算？", "status": "clarify", "pending": "day_type", "facts": {}},
+      {"text": "是休息日", "status": "clarify", "pending": "compensatory", "facts": {"day_type": "rest_day"}},
+      {"text": "公司明确说不能补休", "status": "references", "facts": {"day_type": "rest_day", "compensatory": false}, "quotes": {"labor:44": "百分之二百"}, "contains": "200%"},
+      {"text": "不对，是法定节假日", "status": "references", "changed": ["day_type"], "facts": {"day_type": "holiday"}, "quotes": {"labor:44": "百分之三百"}, "contains": "300%", "exclude": "200%"},
+      {"text": "不对，是休息日", "status": "clarify", "changed": ["day_type"], "pending": "compensatory", "facts": {"day_type": "rest_day"}},
+      {"text": "公司已安排补休", "status": "references", "facts": {"day_type": "rest_day", "compensatory": true}, "quotes": {"labor:44": "又不能安排补休"}, "exclude": "200%"}
+    ]},
+    {"id": "overtime-unknown", "turns": [
+      {"text": "加班费怎么算？", "status": "clarify", "pending": "day_type", "facts": {}},
+      {"text": "不清楚", "status": "uncertain", "facts": {"day_type": null}},
+      {"text": "工作日延时", "status": "references", "changed": ["day_type"], "facts": {"day_type": "workday"}, "quotes": {"labor:44": "百分之一百五十"}, "contains": "150%"}
+    ]},
+    {"id": "overtime-exclusion", "turns": [
+      {"text": "工作日延长工作时间，加班费怎么算？", "status": "references", "facts": {"day_type": "workday"}, "quotes": {"labor:44": "百分之一百五十"}},
+      {"text": "我实行不定时工作制，加班费怎么算？", "status": "out_of_scope", "facts": {"day_type": "workday"}, "exclude": "150%"}
+    ]},
+    {"id": "leave-bands", "turns": [
+      {"text": "我每年有几天年假？", "status": "clarify", "pending": "continuous", "facts": {}},
+      {"text": "连续工作满一年了", "status": "clarify", "pending": "tenure", "facts": {"continuous": true}},
+      {"text": "累计工作3年", "status": "references", "facts": {"continuous": true, "tenure": "under10"}, "support": ["leave:3", "leave:2", "leave:4"], "quotes": {"leave:3": "年休假5天"}, "contains": " 5 天"},
+      {"text": "不对，累计工作12年", "status": "references", "changed": ["tenure"], "facts": {"continuous": true, "tenure": "under20"}, "support": ["leave:3", "leave:2", "leave:4"], "quotes": {"leave:3": "年休假10天"}, "contains": " 10 天", "exclude": " 5 天"},
+      {"text": "不对，累计工作20年", "status": "references", "changed": ["tenure"], "facts": {"continuous": true, "tenure": "over20"}, "support": ["leave:3", "leave:2", "leave:4"], "quotes": {"leave:3": "年休假15天"}, "contains": " 15 天", "exclude": " 10 天"}
+    ]},
+    {"id": "leave-conflict", "turns": [
+      {"text": "我连续工作了12年，年假几天？", "status": "clarify", "pending": "tenure", "facts": {"continuous": true}},
+      {"text": "累计工作3年", "status": "conflict", "facts": {"continuous": true}},
+      {"text": "累计工作15年", "status": "references", "facts": {"continuous": true, "tenure": "under20"}, "support": ["leave:3", "leave:2", "leave:4"], "quotes": {"leave:3": "年休假10天"}}
+    ]},
+    {"id": "leave-reopen", "turns": [
+      {"text": "年假怎么算？", "status": "clarify", "pending": "continuous", "facts": {}},
+      {"text": "连续工作还没满一年", "status": "references", "facts": {"continuous": false}, "quotes": {"leave:2": "连续工作1年以上"}},
+      {"text": "不对，连续工作满一年了", "status": "clarify", "changed": ["continuous"], "pending": "tenure", "facts": {"continuous": true}}
+    ]},
+    {"id": "injury-deadline", "turns": [
+      {"text": "申请工伤认定有时间限制吗？", "status": "clarify", "pending": "applicant", "facts": {}},
+      {"text": "我自己申请", "status": "clarify", "pending": "injury_type", "facts": {"applicant": "worker"}},
+      {"text": "事故受伤", "status": "references", "facts": {"applicant": "worker", "injury_type": "accident"}, "quotes": {"injury:17": "1年内", "spc3:7": "被耽误的时间不计算"}, "contains": "事故伤害发生之日起1年内"},
+      {"text": "不对，由单位申请", "status": "references", "changed": ["applicant"], "facts": {"applicant": "employer", "injury_type": "accident"}, "quotes": {"injury:17": "30日内"}, "contains": "事故伤害发生之日起30日内", "exclude": "1年内"},
+      {"text": "更正，是职业病", "status": "references", "changed": ["injury_type"], "facts": {"applicant": "employer", "injury_type": "occupational"}, "quotes": {"injury:17": "30日内"}, "contains": "被诊断、鉴定为职业病之日起30日内", "exclude": "事故伤害"}
+    ]},
+    {"id": "injury-relative-union", "turns": [
+      {"text": "职业病申请工伤认定有期限吗？", "status": "clarify", "pending": "applicant", "facts": {"injury_type": "occupational"}},
+      {"text": "近亲属申请", "status": "references", "facts": {"applicant": "relative", "injury_type": "occupational"}, "quotes": {"injury:17": "1年内", "spc3:7": "被耽误的时间不计算"}, "contains": "近亲属"},
+      {"text": "不对，由工会申请", "status": "references", "changed": ["applicant"], "facts": {"applicant": "union", "injury_type": "occupational"}, "quotes": {"injury:17": "1年内"}, "contains": "工会组织", "exclude": "被耽误的时间"}
+    ]},
+    {"id": "injury-uncertainty", "turns": [
+      {"text": "我发生了事故，单位申请工伤认定有时限吗？", "status": "references", "facts": {"applicant": "employer", "injury_type": "accident"}, "quotes": {"injury:17": "30日内"}},
+      {"text": "近亲属申请，工会申请", "status": "conflict", "facts": {"applicant": "employer", "injury_type": "accident"}},
+      {"text": "不确定是职业病还是事故", "status": "uncertain", "changed": ["injury_type"], "facts": {"applicant": "employer", "injury_type": null}, "exclude": "30日内"}
+    ]},
+    {"id": "switch-topics", "turns": [
+      {"text": "我没签合同", "status": "references", "facts": {"signed": false}, "quotes": {"contract:10": "一个月内"}},
+      {"text": "加班费怎么算？", "status": "clarify", "pending": "day_type", "facts": {}, "reset": true},
+      {"text": "法定节假日", "status": "references", "facts": {"day_type": "holiday"}, "quotes": {"labor:44": "百分之三百"}, "retract": ["contract:10"]},
+      {"text": "年假怎么算？", "status": "clarify", "pending": "continuous", "facts": {}, "reset": true},
+      {"text": "申请工伤认定有时间限制吗？", "status": "clarify", "pending": "applicant", "facts": {}, "reset": true},
+      {"text": "我签过劳动合同", "status": "clarify", "pending": "received", "facts": {"signed": true}, "reset": true}
+    ]},
+    {"id": "different-employer", "turns": [
+      {"text": "我没有合同", "status": "clarify", "pending": "signed", "facts": {}},
+      {"text": "我说的是上一家公司", "status": "out_of_scope", "facts": {}},
+      {"text": "没有", "status": "out_of_scope", "facts": {}}
+    ]}
+  ]
+}

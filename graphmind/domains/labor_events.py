@@ -238,6 +238,8 @@ def _parse_clause(source: Span) -> Frame | None:
 
 
 def observe(text: str, pending: str | None, started: bool) -> Observation:
+    if re.fullmatch(r"劳动合同(?:应该|应)?由谁保管[？?]?", text.strip()):
+        return Observation({}, intent="劳动合同")
     request = _REQUEST.search(text)
     if request:
         text = text[: request.start()]

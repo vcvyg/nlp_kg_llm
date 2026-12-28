@@ -9,10 +9,9 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, StrictStr
 
-from .dialogue import Conversation, Turn
+from .dialogue import Turn
 from .domains import (
     COMPARISONS,
-    CONTROLS,
     LOADERS,
     POLICIES,
     PROMPTS,
@@ -22,6 +21,7 @@ from .domains import (
 from .knowledge import build
 from .query import Index, Subgraph
 from .retrieval import Candidate
+from .session import respond
 
 
 class DialogueInput(BaseModel):
@@ -162,33 +162,26 @@ def create_app() -> FastAPI:
 
     @app.post("/api/dialogue", response_model=DialogueOutput)
     def dialogue(payload: DialogueInput):
-        if not 1 <= len(payload.messages) <= 8 or any(
-            not t.strip() or len(t) > 300 for t in payload.messages
-        ):
-            raise HTTPException(400, "请提交 1 至 8 条非空陈述，每条不超过 300 字。")
         if payload.domain not in POLICIES:
             raise HTTPException(400, "该领域未启用对话。")
-        session = Conversation(
-            indexes[payload.domain],
-            POLICIES[payload.domain](),
-            retriever=retrievers.get(payload.domain),
+        try:
+            return respond(
+                indexes[payload.domain],
+                retrievers.get(payload.domain),
+                payload.messages,
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/defense", response_class=HTMLResponse)
+    def defense():
+        from .domains import DEMO
+        from .presentation import render
+
+        domain = DEMO.DOMAIN
+        return render(
+            indexes[domain], retrievers[domain], DEMO, live=True, workbench=True
         )
-        turns = [session.step(t) for t in payload.messages]
-        controls = CONTROLS.get(payload.domain)
-        labels, values, choices = (
-            controls(session.policy, turns[-1], session.pending)
-            if controls
-            else ({}, {}, ())
-        )
-        # Previous turns retain their messages, never superseded references.
-        return {
-            "history": [t.message for t in turns[:-1]],
-            "labels": labels,
-            "values": values,
-            "choices": choices,
-            "current": turns[-1],
-            "pending": session.pending if turns[-1].status == "clarify" else None,
-        }
 
     @app.post("/api/lookup")
     def lookup(payload: SearchInput):

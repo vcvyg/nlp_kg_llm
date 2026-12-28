@@ -14,7 +14,7 @@ header{padding:21px 0;border-bottom:1px solid var(--line);justify-content:space-
 svg{display:block}
 strong{font-size:20px;letter-spacing:-.5px}
 small,.muted{color:var(--soft);font-size:13px}
-nav{gap:4px}
+nav{gap:4px;flex-wrap:wrap}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:9px;padding:7px 13px}
 button:hover,button[aria-pressed=true]{background:var(--mint);color:var(--green);border-color:#afd6ca}
@@ -170,6 +170,7 @@ mark{background:#ffe4a7;color:#302b1e;border-radius:3px}
  <nav aria-label="切换领域">
   <button id="laborTab" aria-pressed="true">劳动权益</button>
   <button id="retrieveTab" aria-pressed="false">条文检索</button>
+  <a href="/defense" style="font-size:14px;color:var(--green);padding:6px">开题演示 ↗</a>
   <button id="nlpTab" aria-pressed="false">NLP 图谱</button>
  </nav>
 </header>

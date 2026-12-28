@@ -60,7 +60,20 @@ def main():
     commands.add_parser("demo", help="演示跨领域构建、追问与更正")
     serve = commands.add_parser("serve", help="启动本机演示页，需要 fastapi 和 uvicorn")
     serve.add_argument("--port", type=int, default=8013)
+    defense = commands.add_parser("defense", help="本机开题演示或导出独立 HTML 回放")
+    defense.add_argument("--port", type=int, default=0, help="默认选择空闲端口")
+    defense.add_argument("--export", type=Path, help="生成可直接打开的 HTML 离线回放")
+    defense.add_argument("--no-browser", action="store_true")
+    defense.add_argument("--model", help="可选的本机 Ollama 模型名，仅按需提供改写建议")
     args = parser.parse_args()
+    if args.command == "defense":
+        from .domains import DEMO
+        from .presentation import launch
+
+        if args.export and args.model:
+            parser.error("离线回放不调用模型，请移除 --model")
+        launch(DEMO, args)
+        return
     if args.command == "serve":
         import uvicorn
 
