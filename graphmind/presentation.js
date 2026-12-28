@@ -47,6 +47,7 @@ el('back').hidden=!data.workbench
 el('source').textContent=data.counts.Law+' 份文件 · '+data.counts.Article.toLocaleString('en-US')+' 条正文 · 快照 '+data.version.slice(0,10)
 el('closeDoc').onclick=()=>el('original').close()
 
+let preferRelations=false
 let caseId=0,step=0,custom=false,historyRows=[],requestId=0,connecting=[],busy=false
 const draft=new DraftCompletion(el('draft'))
 draft.catalog=data.prompts.dialogue||[]
@@ -54,6 +55,7 @@ draft.patterns=data.prompts.patterns||[]
 const states={clarify:'待确认',references:'有直接依据',recorded:'仅记录事件',out_of_scope:'超出场景',uncertain:'信息不足',conflict:'说法冲突',missing_evidence:'依据不足'}
 function reset(index){
   ++requestId
+  preferRelations=false
   busy=false
   custom=index<0
   caseId=index
@@ -240,20 +242,94 @@ function inspect(row,prev){
   const expired=lost.filter(e=>!t.situation.events.some(next=>next.replaces===e.id))
   if(expired.length)add(facts,'span','已撤回 · '+expired.map(e=>e.source.text).join('、'),'changed')
   const events=t.situation.events
-  function focus(showEvidence){
+  const canExplore=t.relations?.nodes.some(n=>n.kind==='Event')
+  function focus(view){
     tabs.replaceChildren()
     detail.replaceChildren()
     panel.replaceChildren()
     connecting=[]
-    button(tabs,'5W1H 事件',()=>focus(false),!showEvidence)
-    if(t.support_ids.length)button(tabs,'引用路径',()=>focus(true),showEvidence)
-    if(showEvidence)path(t,prev?.current,panel,detail)
+    const tab=(label,key)=>button(tabs,label,()=>{
+      preferRelations=key==='relations'
+      focus(key)
+    },view===key)
+    tab('5W1H 事件','events')
+    if(canExplore)tab('关系图','relations')
+    if(t.support_ids.length)tab('引用路径','evidence')
+    if(view==='evidence')path(t,prev?.current,panel,detail)
+    else if(view==='relations')relationView(t,panel,detail)
     else if(events.length)eventView(events,panel,detail)
     else add(panel,'p',row.pending?'还缺“'+row.labels[row.pending]+'”这一条件。':'这轮没有可用于判断的新事件。','note')
-    if(!t.support_ids.length)add(detail,'p',t.status==='recorded'?'只记录转述内容，暂不认定新的法律事实。':'本轮未引用条文。','note')
+    if(view==='events'&&!t.support_ids.length)add(detail,'p',t.status==='recorded'?'只记录转述内容，暂不认定新的法律事实。':'本轮未引用条文。','note')
     drawLines()
   }
-  focus(t.support_ids.length>0)
+  focus(preferRelations&&canExplore?'relations':t.support_ids.length?'evidence':'events')
+}
+
+// Walk typed edges in the active turn only. Inverse labels read left to right.
+function relationView(t,panel,detail){
+  const {nodes,links}=t.relations
+  const byId=new Map(nodes.map(n=>[n.id,n]))
+  const events=new Map(t.situation.events.map(e=>[e.id,e]))
+  const rule=nodes.find(n=>n.kind==='Rule')
+  const labels={
+    occurred_at:'发生时间',effective_at:'涉及时间',lasted:'持续时长',located_at:'发生地点',
+    stated_reason:'陈述的原因',via:'方式',content:'原话内容',establishes:'确认条件',
+    qualifies:'补充说明',before:'先于',causes:'陈述的因果',about:'对应议题',
+    supported_by:'引用依据',responds_with:'对应答复',requires:'满足条件'
+  }
+  const kinds={Event:'事件',Condition:'已确认条件',Participant:'参与者',Rule:'匹配的规则'}
+  const describe=n=>n.kind==='Event'?({reported:'转述 · ',inferred:'推测 · '}[n.mode]||'')+
+    ({denied:'否定 · ',unknown:'未知 · '}[n.polarity]||'')+n.name:n.name
+  const picker=add(panel,'div','','tools')
+  picker.style.marginBottom='10px'
+  const stage=add(panel,'div')
+  const choices=[]
+  for(const ev of events.values())choices.push([ev.id,'第'+ev.turn+'轮 '+ev.what])
+  if(rule)choices.push([rule.id,'匹配规则'])
+  const buttons=choices.map(([id,label])=>button(picker,label,()=>show(id)))
+  function show(id){
+    stage.replaceChildren()
+    detail.replaceChildren()
+    connecting=[]
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(choices[i][0]===id)))
+    const center=byId.get(id)
+    const [left,mid,right]=diagram(stage)
+    const hub=cell(mid,kinds[center.kind],describe(center),'hub')
+    const event=events.get(id)
+    function origin(ev){
+      detail.replaceChildren()
+      add(detail,'small','第 '+ev.turn+' 轮原话 · '+({affirmed:'肯定',denied:'否定',unknown:'不确定'})[ev.polarity])
+      add(detail,'p',ev.source.text,'quote')
+    }
+    if(event)origin(event)
+    if(center.kind==='Rule'){
+      add(detail,'small','本轮条件对应的答复 · 点蓝色节点核对引用')
+      add(detail,'p',t.message,'quote')
+    }else if(!event)add(detail,'small','点相邻事件查看当轮原话。')
+    let count=0
+    for(const edge of links){
+      if(edge.left!==id&&edge.right!==id)continue
+      const incoming=edge.right===id
+      const fromLeft=edge.predicate==='requires'?!incoming:incoming
+      const other=byId.get(incoming?edge.left:edge.right)
+      if(other.kind==='Response')continue
+      const label=edge.role||labels[edge.predicate]||edge.predicate
+      let action
+      if(kinds[other.kind])action=()=>show(other.id)
+      if(other.kind==='Evidence'){
+        const article=t.evidence.find(a=>a.id===other.id)
+        if(article)action=()=>openArticle(article,edge.quote||undefined)
+      }
+      const side=cell(fromLeft?left:right,label,describe(other),
+        other.kind==='Evidence'?'article':other.kind==='Condition'?'law':'',action)
+      if(edge.source)side.title='第 '+edge.turn+' 轮 · '+edge.source.text
+      connecting.push(fromLeft?[side,hub,true]:[hub,side,true])
+      count++
+    }
+    if(!count)add(stage,'small','暂时没有能从原话确认的关联。')
+    drawLines()
+  }
+  show(rule?.id||events.keys().next().value)
 }
 
 function diagram(parent){
@@ -302,7 +378,7 @@ function eventView(events,panel,detail){
     const [left,mid,right]=diagram(panel)
     const hub=cell(mid,ev.mode==='reported'?'转述事件':'情境事件',ev.what,'hub')
     const dims=[
-      ['谁 · Who',ev.who.map(p=>p.mention).join('、')],
+      ['谁 · Who',ev.who.map(p=>p.role+'：'+p.mention).join('、')],
       ['何时 · When',[ev.when.occurred,ev.when.effective&&'涉及'+ev.when.effective,ev.when.duration].filter(Boolean).join(' · ')],
       ['何地 · Where',ev.where],
       ['何事 · What',ev.content||ev.source.text],

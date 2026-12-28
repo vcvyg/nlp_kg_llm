@@ -152,12 +152,12 @@ class EventSchema:
         ):
             raise ValueError("event detail absent from source")
 
-    def _condition(self, frame: Frame) -> str | None:
+    def condition_for(self, frame: Frame) -> str | None:
         return self.kinds[frame.what].condition if frame.mode == "stated" else None
 
     def retire(self, situation: Situation, fields: set[str]) -> Situation:
         """Archive superseded conditions and remove their incident links."""
-        retired = tuple(e for e in situation.events if self._condition(e) in fields)
+        retired = tuple(e for e in situation.events if self.condition_for(e) in fields)
         ids = {e.id for e in retired}
         return Situation(
             situation.domain,
@@ -181,7 +181,7 @@ class EventSchema:
         batch = []
         for i, frame in enumerate(extraction.frames):
             self._validate(frame, message)
-            key = self._condition(frame)
+            key = self.condition_for(frame)
             old = None
             if key:
                 value = (
@@ -190,7 +190,7 @@ class EventSchema:
                 if key in facts and facts[key] != value:
                     raise Contradiction(key)
                 facts[key] = value
-                old = next((e for e in active if self._condition(e) == key), None)
+                old = next((e for e in active if self.condition_for(e) == key), None)
                 if old:
                     active.remove(old)
                     retired.append(old)

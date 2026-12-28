@@ -173,6 +173,7 @@ class OvertimePolicy:
     predicate = "REFERENCES"
     context_predicates = ("PART_OF",)
     event_schema = _SCHEMA
+    qualifies: ClassVar = {_DAY: "加班", _REST: "加班"}
     invalidates: ClassVar[dict[str, tuple[str, ...]]] = {_DAY: (_REST,)}
     questions: ClassVar[dict[str, str]] = {
         _DAY: "那天是工作日延时、休息日加班，还是法定休假日加班？只看星期几还不能确定。",

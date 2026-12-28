@@ -174,7 +174,9 @@ def _contract_event(body, actor, source):
 
 
 def _parse_clause(source: Span) -> Frame | None:
-    body = source.text
+    # A correction may run straight into the subject without punctuation.
+    # Keep the full original span for provenance and all uncertainty checks.
+    body = re.sub(r"^(?:其实|更正一下|不对)(?=我|公司|单位|用人单位)", "", source.text)
     # The prefix fields can occur in different orders. No free-text substring
     # matching of the remaining action, especially for negatives and questions.
     fields = {}

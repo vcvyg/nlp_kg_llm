@@ -134,6 +134,8 @@ python -S -m evaluation.ranking_comparison --output output/ranking.json
 
 ### 从原话到事件
 
+在开题演示右侧打开「关系图」，可以从参与者的角色查到同一次事件，再从已确认条件追到答复规则和法条原句。点蓝色条文可核对原文。[事件关系与复现实例](docs/event-relations.md)说明如何查询会话图、验证更正和导出 19 条公共答复规则。规则视图与原始语料快照分开计数。
+
 ```bash
 python -m graphmind analyze "老板昨天在长沙通过微信通知我，因为项目结束，下个月不用来了。这算辞退吗？"
 python -m graphmind analyze "上个月我在武汉入职，后来我加班了三小时。我没签劳动合同。" "不对，昨天我和公司签了劳动合同，但公司没给我一份。"

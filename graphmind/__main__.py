@@ -7,9 +7,10 @@ from pathlib import Path
 
 from .cloud import PROVIDERS
 from .dialogue import Conversation
-from .domains import LOADERS, POLICIES, RETRIEVERS
+from .domains import LOADERS, POLICIES, RETRIEVERS, RULE_POLICIES
 from .knowledge import build
 from .query import Index
+from .relations import Relations
 
 
 def session_for(index):
@@ -51,6 +52,10 @@ def main():
     retrieve.add_argument(
         "--mode", choices=("graph", "vector", "hybrid", "balanced"), default="hybrid"
     )
+    rules = commands.add_parser(
+        "rules", help="导出经证据核对的公共条件、答复与引用关系"
+    )
+    rules.add_argument("--domain", choices=RULE_POLICIES, default="labor_rights")
     talk = commands.add_parser("chat", help="每个参数代表一轮劳动权益咨询")
     talk.add_argument("messages", nargs="+")
     analyze = commands.add_parser(
@@ -105,7 +110,15 @@ def main():
         chat(Index(build(LOADERS["labor_rights"]())), args.messages)
         return
     snapshot = build(LOADERS[args.domain]())
-    if args.command == "retrieve":
+    if args.command == "rules":
+        index = Index(snapshot)
+        rules = Relations.combine(
+            Conversation(index, factory()).reviewed_rules()
+            for factory in RULE_POLICIES[args.domain]
+        )
+        result = {"domain": args.domain, "snapshot": snapshot.version, **asdict(rules)}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.command == "retrieve":
         engine = RETRIEVERS[args.domain](Index(snapshot))
         candidates = engine.search(args.term, mode=args.mode)
         print(json.dumps([asdict(c) for c in candidates], ensure_ascii=False, indent=2))

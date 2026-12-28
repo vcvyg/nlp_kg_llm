@@ -9,6 +9,8 @@ from .labor_leave import LeavePolicy
 from .labor_overtime import OvertimePolicy
 from .labor_rights import ContractPolicy
 
+RULE_POLICIES = (ContractPolicy, OvertimePolicy, LeavePolicy, InjuryPolicy)
+
 
 class ChooseTopic(ContractPolicy):
     @staticmethod

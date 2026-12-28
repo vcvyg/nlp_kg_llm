@@ -18,3 +18,4 @@ PROMPTS = {"labor_rights": labor_prompts.prompts}
 DEMO = labor_demo
 DIALOGUE_REPORTS = {"labor_rights": "dialogue_results.json"}
 INTENT_REPORTS = {"labor_rights": "intent_results.json"}
+RULE_POLICIES = {"labor_rights": labor_dialogue.RULE_POLICIES}

@@ -9,9 +9,11 @@ from typing import Protocol
 from .events import Contradiction, EventSchema, Extraction, Fact, Situation
 from .knowledge import Node
 from .query import Index, Subgraph
+from .relations import Builder, Relations
 from .retrieval import ContextRanking, Retriever
 
 EMPTY_GRAPH = Subgraph()
+EMPTY_RELATIONS = Relations()
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ class Turn:
     support_ids: tuple[str, ...] = ()
     highlights: tuple[tuple[str, str], ...] = ()
     ranking: ContextRanking | None = None
+    relations: Relations = EMPTY_RELATIONS
 
 
 class Conversation:
@@ -123,7 +126,13 @@ class Conversation:
             support=(),
             highlights=(),
             ranking=None,
+            matched=None,
         ):
+            relations = Builder(self.policy)
+            if self.schema:
+                relations.observe(self.situation, self.schema)
+            if matched is not None and support:
+                relations.rule(matched, evidence, support, highlights, graph, message)
             return Turn(
                 status,
                 message,
@@ -137,6 +146,7 @@ class Conversation:
                 support,
                 highlights,
                 ranking,
+                relations.freeze(),
             )
 
         if obs.stop:
@@ -173,6 +183,14 @@ class Conversation:
         validate = getattr(self.policy, "validate_situation", None)
         if validate and (problem := validate(candidate)):
             return result("conflict", problem)
+        if self.schema:
+            # Unknown observations are explicit blockers, not positive or negative edges.
+            facts_graph = Builder(self.policy)
+            facts_graph.observe(candidate, self.schema)
+            known = facts_graph.freeze().facts()
+            if known != {k: v for k, v in proposed.items() if v is not None}:
+                raise ValueError("event graph disagrees with active conditions")
+            proposed = {k: None for k, v in proposed.items() if v is None} | known
         if obs.record_only:
             self.asked.difference_update(expired)
             self.situation, self.facts = candidate, proposed
@@ -201,7 +219,7 @@ class Conversation:
                 self.policy.predicate,
                 getattr(self.policy, "context_predicates", ()),
             )
-            reply = self._answer(topics[0], evidence)
+            reply = self._answer(topics[0], evidence, self.facts)
             if not reply:
                 return decision(
                     "missing_evidence", "我暂时没法确认这种情况该怎么处理。"
@@ -224,6 +242,7 @@ class Conversation:
                 support=reply.support_ids,
                 highlights=reply.highlights,
                 ranking=ranking,
+                matched=possible[0],
             )
 
         # Choose the fact separating the most remaining pairs. Policy order breaks ties.
@@ -250,13 +269,15 @@ class Conversation:
             "现在还不能确定是哪种情况。等你确认了刚才提到的细节，我们再接着看。",
         )
 
-    def _answer(self, topic: str, evidence: tuple[Node, ...]) -> Answer | None:
+    def _answer(
+        self, topic: str, evidence: tuple[Node, ...], facts: dict[str, Fact]
+    ) -> Answer | None:
         if not evidence:
             return None
         renderer = getattr(self.policy, "answer", None)
         contextual = getattr(self.policy, "reply", None)
         if contextual:
-            reply = contextual(topic, evidence, self.facts.copy())
+            reply = contextual(topic, evidence, facts.copy())
             if not isinstance(reply, Answer) or not reply.support_ids:
                 return None
         elif renderer:
@@ -279,3 +300,16 @@ class Conversation:
         ):
             return None
         return reply
+
+    def reviewed_rules(self):
+        """Compile each public hypothesis with the same evidence checks as live turns."""
+        builder = Builder(self.policy)
+        for h in self.policy.hypotheses:
+            evidence, graph = self.index.trace(h.topic, self.policy.predicate)
+            reply = self._answer(h.topic, evidence, h.conditions)
+            if not reply or not reply.support_ids:
+                raise ValueError(f"unverified rule: {h.topic}")
+            builder.rule(
+                h, evidence, reply.support_ids, reply.highlights, graph, reply.message
+            )
+        return builder.freeze()
